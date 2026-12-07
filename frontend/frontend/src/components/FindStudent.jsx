@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DEPARTMENTS } from "../data/students.js";
-import { Field, PageHeading } from "./UIComponents.jsx";
+import { Field } from "./UIComponents.jsx";
 import StudentTable from "./StudentTable.jsx";
 
 export default function FindStudent({ students }) {
@@ -64,19 +64,10 @@ export default function FindStudent({ students }) {
 
   return (
     <>
-      <PageHeading
-        eyebrow="LOOKUP"
-        title="Find a student"
-        description="Try the lookup options supported by the student service."
-      />
       <section className="panel search-panel">
-        <div className="section-heading">
-          <div>
-            <h2>Search records</h2>
-            <p>Search locally through the sample records; no request is sent.</p>
-          </div>
-          <span className="lookup-tag">Mock lookup</span>
-        </div>
+      <div className="section-heading">
+  <h2>Search records</h2>
+</div>
         <form className="lookup-form" onSubmit={searchStudents}>
           <Field label="Search method">
             <select value={searchType} onChange={(event) => {
