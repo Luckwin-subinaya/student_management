@@ -76,6 +76,18 @@ public class RefreshTokenService {
         return refreshToken;
     }
 
+    @Transactional
+    public void revoke(String rawToken) {
+        String tokenHash = sha256(rawToken);
+
+        refreshTokenRepository.findByTokenHash(tokenHash)
+                .filter(refreshToken -> !refreshToken.isRevoked())
+                .ifPresent(refreshToken -> {
+                    refreshToken.revoke();
+                    refreshTokenRepository.save(refreshToken);
+                });
+    }
+
     public String sha256(String rawToken) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

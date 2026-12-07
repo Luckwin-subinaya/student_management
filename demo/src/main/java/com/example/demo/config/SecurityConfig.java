@@ -72,6 +72,7 @@ public class SecurityConfig {
                                 "/students",
                                 "/students/**"
                         ).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));

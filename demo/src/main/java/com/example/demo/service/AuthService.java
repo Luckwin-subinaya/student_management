@@ -121,6 +121,11 @@ public class AuthService {
         );
     }
 
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        refreshTokenService.revoke(rawRefreshToken);
+    }
+
     private void ensureBcryptPasswordLength(String rawPassword) {
         int passwordByteLength =
                 rawPassword.getBytes(StandardCharsets.UTF_8).length;

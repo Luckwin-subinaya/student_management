@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private static final String REFRESH_COOKIE_NAME = "refresh_token";
+    private static final String REFRESH_COOKIE_PATH = "/auth";
 
     private final AuthService authService;
     private final long refreshTokenExpirationDays;
@@ -69,16 +70,30 @@ public class AuthController {
         return tokenResponseWithRefreshCookie(tokens);
     }
 
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @CookieValue(
+                    name = REFRESH_COOKIE_NAME,
+                    required = false)
+            String refreshToken) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            authService.logout(refreshToken);
+        }
+
+        return ResponseEntity.noContent()
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        refreshCookie("", Duration.ZERO).toString()
+                )
+                .build();
+    }
+
     private ResponseEntity<TokenResponse> tokenResponseWithRefreshCookie(
             IssuedTokenPair tokens) {
-        ResponseCookie refreshCookie = ResponseCookie
-                .from(REFRESH_COOKIE_NAME, tokens.refreshToken())
-                .httpOnly(true)
-                .secure(refreshCookieSecure)
-                .sameSite("Strict")
-                .path("/auth/refresh")
-                .maxAge(Duration.ofDays(refreshTokenExpirationDays))
-                .build();
+        ResponseCookie refreshCookie = refreshCookie(
+                tokens.refreshToken(),
+                Duration.ofDays(refreshTokenExpirationDays)
+        );
 
         TokenResponse response = new TokenResponse(
                 tokens.accessToken(),
@@ -89,5 +104,16 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
                 .body(response);
+    }
+
+    private ResponseCookie refreshCookie(String value, Duration maxAge) {
+        return ResponseCookie
+                .from(REFRESH_COOKIE_NAME, value)
+                .httpOnly(true)
+                .secure(refreshCookieSecure)
+                .sameSite("Strict")
+                .path(REFRESH_COOKIE_PATH)
+                .maxAge(maxAge)
+                .build();
     }
 }
