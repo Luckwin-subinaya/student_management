@@ -6,6 +6,9 @@ import com.example.demo.dto.TokenResponse;
 import com.example.demo.exception.InvalidRefreshTokenException;
 import com.example.demo.service.AuthService;
 import com.example.demo.service.IssuedTokenPair;
+
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+
 import java.time.Duration;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
@@ -69,7 +72,7 @@ public class AuthController {
         IssuedTokenPair tokens = authService.refresh(refreshToken);
         return tokenResponseWithRefreshCookie(tokens);
     }
-
+@SecurityRequirement(name = "bearerAuth")
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
             @CookieValue(
