@@ -9,10 +9,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.demo.exception.StudentAlreadyExistsException;
-import com.example.demo.model.Department;
-import com.example.demo.model.Student;
-import com.example.demo.repository.DepartmentRepository;
-import com.example.demo.repository.StudentRepository;
+import com.example.demo.model.department.Department;
+import com.example.demo.model.student.Student;
+import com.example.demo.repository.department.DepartmentRepository;
+import com.example.demo.repository.student.StudentRepository;
+import com.example.demo.service.student.StudentService;
+
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

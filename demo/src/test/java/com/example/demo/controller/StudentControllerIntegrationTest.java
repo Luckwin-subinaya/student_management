@@ -8,12 +8,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.demo.dto.StudentResponse;
+import com.example.demo.controller.student.StudentController;
+import com.example.demo.dto.student.StudentResponse;
 import com.example.demo.exception.GlobalExceptionHandler;
 import com.example.demo.exception.StudentAlreadyExistsException;
 import com.example.demo.mapper.StudentMapper;
-import com.example.demo.model.Student;
-import com.example.demo.service.StudentService;
+import com.example.demo.model.student.Student;
+import com.example.demo.service.student.StudentService;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
