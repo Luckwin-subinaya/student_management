@@ -1,5 +1,4 @@
 package com.example.demo.config;
-
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.util.Base64;
 import javax.crypto.SecretKey;
@@ -24,11 +23,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
-
 @Configuration
 public class SecurityConfig {
-
-
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -47,31 +43,36 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**"
                         ).permitAll()
+                        .requestMatchers("/admin/department-admins/**")
+                        .hasRole("SUPERADMIN")
+                        .requestMatchers("/admin/departments/**")
+                        .hasRole("SUPERADMIN")
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/students",
                                 "/students/**"
-                        ).hasAnyRole("USER", "ADMIN")
+                        ).hasAnyRole("USER", "DEPARTMENT_ADMIN")
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/students",
                                 "/students/**"
-                        ).hasRole("ADMIN")
+                        ).hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers(
                                 HttpMethod.PUT,
                                 "/students",
                                 "/students/**"
-                        ).hasRole("ADMIN")
+                        ).hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers(
                                 HttpMethod.PATCH,
                                 "/students",
                                 "/students/**"
-                        ).hasRole("ADMIN")
+                        ).hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers(
                                 HttpMethod.DELETE,
                                 "/students",
                                 "/students/**"
-                        ).hasRole("ADMIN")
+                        ).hasRole("DEPARTMENT_ADMIN")
+                        .requestMatchers("/students/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

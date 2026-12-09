@@ -1,69 +1,53 @@
-
 import { useState } from "react";
 import {
   BrowserRouter, Link, NavLink, Navigate,
   Route, Routes, useParams
 } from "react-router-dom";
-
 import StudentManagement from "./components/StudentManagement";
 import FindStudent from "./components/FindStudent";
 import Login from "./components/Login";
 import Register from "./components/Register";
-
 import {
    StudentAvatar, DetailItem
 } from "./components/UIComponents";
-
 import { INITIAL_STUDENTS, getDepartmentName } from "./data/students";
 import "./App.css";
-
 export default function App() {
   return (
     <BrowserRouter>
       <StudentPortal />
     </BrowserRouter>
-  );
+  );   
 }
-
 function StudentPortal() {
   const [students, setStudents] = useState(INITIAL_STUDENTS);
   const [notice, setNotice] = useState("");
-
   return (
     <div className="app-shell">
       <aside className="sidebar">
       <Link to="/students" className="brand">StudentDesk</Link>
-
         <nav className="main-nav">
           <NavLink to="/students" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>
             Students
           </NavLink>
-
           <NavLink to="/students/search" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>
             Find Student
           </NavLink>
         </nav>
-
         <div className="sidebar-bottom">
           <NavLink to="/login" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>
             Login / Register
           </NavLink>
         </div>
       </aside>
-
       <main className="main-area">
         <header className="topbar">
           <h2>Student Management</h2>
-         
         </header>
-
         <div className="page-content">
-          {notice && <div className="toast">{notice}</div>}
-
-          
+          {notice && <div className="toast">{notice}</div>}          
           <Routes>
   <Route path="/" element={<Navigate to="/students" replace />} />
-
             <Route path="/students" element={
               <StudentManagement
                 students={students}
@@ -71,15 +55,12 @@ function StudentPortal() {
                 setNotice={setNotice}
               />
             } />
-
             <Route path="/students/search" element={
               <FindStudent students={students} />
             } />
-
             <Route path="/students/:studentId" element={
               <StudentDetailsPage students={students} />
             } />
-
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/account" element={<Navigate to="/login" replace />} />
