@@ -1,0 +1,72 @@
+{
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "Enforce department-scoped student reads and writes, including capacity-safe creation and transfers.",
+      "acceptanceCriteria": [
+        "Department admins can read, update, and delete only students currently in their assigned department.",
+        "Department admins can add only to their assigned department.",
+        "Transfers require ownership of the source student and capacity in the target department.",
+        "Concurrent additions and transfers cannot raise a department above 50 students."
+      ],
+      "requirements": ["REQ-002", "REQ-003", "REQ-004", "REQ-005"],
+      "dependencies": []
+    },
+    {
+      "id": "T002",
+      "description": "Pass the authenticated username from student controller endpoints to StudentService.",
+      "acceptanceCriteria": [
+        "The service determines the actor from the authenticated principal.",
+        "A department ID in a request is never treated as proof of ownership."
+      ],
+      "requirements": ["REQ-002", "REQ-003"],
+      "dependencies": ["T001"]
+    },
+    {
+      "id": "T003",
+      "description": "Configure and bootstrap the superadmin from environment-backed credentials.",
+      "acceptanceCriteria": [
+        "Username and password are supplied through environment-backed properties.",
+        "The password is encoded before storage.",
+        "No plaintext credential is committed."
+      ],
+      "requirements": ["REQ-001", "REQ-006", "REQ-007"],
+      "dependencies": []
+    },
+    {
+      "id": "T004",
+      "description": "Add focused tests for ownership, permissions, capacity, and transfers.",
+      "acceptanceCriteria": [
+        "Out-of-department reads and writes are rejected or scoped.",
+        "The 51st create and 51st transfer target are rejected.",
+        "A transfer to a department with capacity succeeds.",
+        "Public registration does not grant an admin role."
+      ],
+      "requirements": ["REQ-001", "REQ-002", "REQ-003", "REQ-004", "REQ-005", "REQ-006"],
+      "dependencies": ["T001", "T002", "T003"]
+    },
+    {
+      "id": "T005",
+      "description": "Implement superadmin-only department-admin create, list, update/reassign, and delete operations.",
+      "acceptanceCriteria": [
+        "Only a persisted SUPERADMIN may invoke department-admin management operations.",
+        "Create and update inputs are validated and department references must exist.",
+        "Responses never expose password hashes.",
+        "Deleting a department admin also deletes refresh tokens linked to that account."
+      ],
+      "requirements": ["REQ-008"],
+      "dependencies": ["T003"]
+    },
+    {
+      "id": "T006",
+      "description": "Test department-admin management, role enforcement, and response safety.",
+      "acceptanceCriteria": [
+        "Superadmin can create, list, reassign, update password, and remove department admins.",
+        "Non-superadmin users are denied.",
+        "Admin response DTOs do not contain password hashes."
+      ],
+      "requirements": ["REQ-008"],
+      "dependencies": ["T005"]
+    }
+  ]
+}

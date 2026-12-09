@@ -43,13 +43,16 @@ class StudentControllerIntegrationTest {
     void postStudentReturnsCreatedStudentResponse() throws Exception {
         Student savedStudent = new Student(null, "Jordan Lee", null, 3.7, "jordan@example.com");
         StudentResponse response =
-                new StudentResponse(12, "Jordan Lee", "Science", 3.7, "jordan@example.com");
+                new StudentResponse(
+                        12, "Jordan Lee", 3, "Science", 3.7, "jordan@example.com");
 
-        when(service.addStudent("Jordan Lee", 3, 3.7, "jordan@example.com"))
+        when(service.addStudent(
+                "Jordan Lee", 3, 3.7, "jordan@example.com", "dept-admin"))
                 .thenReturn(savedStudent);
         when(mapper.toResponse(savedStudent)).thenReturn(response);
 
         mockMvc.perform(post("/students")
+                        .principal(() -> "dept-admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -62,16 +65,19 @@ class StudentControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(12))
                 .andExpect(jsonPath("$.name").value("Jordan Lee"))
+                .andExpect(jsonPath("$.departmentId").value(3))
                 .andExpect(jsonPath("$.department").value("Science"))
                 .andExpect(jsonPath("$.email").value("jordan@example.com"));
 
-        verify(service).addStudent("Jordan Lee", 3, 3.7, "jordan@example.com");
+        verify(service).addStudent(
+                "Jordan Lee", 3, 3.7, "jordan@example.com", "dept-admin");
     }
 
     @Test
     void postStudentWithInvalidEmailReturnsBadRequestWithoutCallingService()
             throws Exception {
         mockMvc.perform(post("/students")
+                        .principal(() -> "dept-admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -87,18 +93,21 @@ class StudentControllerIntegrationTest {
                 any(String.class),
                 any(Integer.class),
                 any(Double.class),
+                any(String.class),
                 any(String.class)
         );
     }
 
     @Test
     void postDuplicateStudentReturnsConflict() throws Exception {
-        when(service.addStudent("Jordan Lee", 3, 3.7, "jordan@example.com"))
+        when(service.addStudent(
+                "Jordan Lee", 3, 3.7, "jordan@example.com", "dept-admin"))
                 .thenThrow(new StudentAlreadyExistsException(
                         "A student with this email already exists"
                 ));
 
         mockMvc.perform(post("/students")
+                        .principal(() -> "dept-admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

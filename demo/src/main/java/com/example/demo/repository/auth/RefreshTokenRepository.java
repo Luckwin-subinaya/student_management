@@ -9,4 +9,7 @@ public interface RefreshTokenRepository
         extends JpaRepository<RefreshToken, Long> {
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
+
+    void deleteAllByAppUser_Id(Long userId);
+
 }

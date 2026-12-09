@@ -10,6 +10,14 @@ import com.example.demo.model.student.Student;
 public interface StudentRepository extends JpaRepository<Student,Integer> {
       List<Student> findByName(String name);
       List<Student> findByNameAndDepartment_Id(String name, Integer departmentId);
+      List<Student> findByDepartment_Id(Integer departmentId);
+      List<Student> findByNameContainingIgnoreCaseAndDepartment_Id(
+              String name, Integer departmentId);
+      List<Student> findByEmailIgnoreCaseAndDepartment_Id(
+              String email, Integer departmentId);
+      List<Student> findByCgpaGreaterThanAndDepartment_Id(
+              Double cgpa, Integer departmentId);
+      long countByDepartment_Id(Integer departmentId);
       boolean existsByNameIgnoreCase(String name);
       List<Student> findByNameContainingIgnoreCase(String name);
       List<Student> findByCgpaGreaterThan(Double cgpa);

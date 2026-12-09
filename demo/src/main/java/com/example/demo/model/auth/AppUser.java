@@ -1,6 +1,7 @@
 package com.example.demo.model.auth;
 
 import com.example.demo.model.student.Student;
+import com.example.demo.model.department.Department;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +11,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
-
 @Entity
 @Table(name = "app_users")
 public class AppUser {
@@ -31,6 +31,8 @@ public class AppUser {
     @OneToOne
     @JoinColumn(name = "student_id", unique = true)
     private Student student;
+    @JoinColumn(name = "department_id")
+    private Department department;
 
     protected AppUser() {
     }
@@ -40,6 +42,9 @@ public class AppUser {
         this.passwordHash = passwordHash;
     }
 
+    public long getId(){
+        return id;
+    }
    
 
     public String getUsername() {
@@ -57,6 +62,9 @@ public class AppUser {
     public Student getStudent() {
         return student;
     }
+    public Department getDepartment() {
+        return department;
+    }
 
     public void setUsername(String username) {
         this.username = username;
@@ -68,5 +76,12 @@ public class AppUser {
 
     public void setStudent(Student student) {
         this.student = student;
+    }
+    public void setRole(String role) {
+        this.role = role;
+    }
+
+    public void setDepartment(Department department) {
+        this.department = department;
     }
 }

@@ -57,6 +57,11 @@ public class AuthService {
         AppUser appUser =
                 new AppUser(normalizedUsername, encodedPassword);
 
+        if (!"USER".equals(appUser.getRole())) {
+            throw new IllegalStateException(
+                    "Public registration can only create regular user accounts");
+        }
+
         appUserRepository.save(appUser);
     }
 

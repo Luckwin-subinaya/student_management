@@ -22,14 +22,15 @@ public class Department {
         this.dep_name=name;
 
     }
+    public Integer getId() {
+        return id;
+    }
+
     public void setName(String name){
            this.dep_name=name;
     }
     public String getDepartment(){
         return dep_name;
-    }
-    public Integer getId() {
-        return id;
     }
 
 }

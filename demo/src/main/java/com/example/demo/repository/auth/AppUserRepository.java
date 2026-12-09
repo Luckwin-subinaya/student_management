@@ -1,5 +1,6 @@
 package com.example.demo.repository.auth;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -12,4 +13,5 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     boolean existsByUsername(String username);
 
     boolean existsByStudent_Id(Integer studentId);
+    List<AppUser> findAllByRole(String role);
 }

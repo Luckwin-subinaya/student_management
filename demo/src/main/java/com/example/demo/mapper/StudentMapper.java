@@ -9,6 +9,7 @@ import com.example.demo.model.student.Student;
 @Mapper(componentModel = "spring")
 public interface StudentMapper {
 
-    @Mapping(target = "department", expression = "java(student.getDepartment() == null ? null : student.getDepartment().getDepartment())")
+    @Mapping(target = "departmentId", source = "department.id")
+    @Mapping(target = "department", source = "department.department")
     StudentResponse toResponse(Student student);
 }
