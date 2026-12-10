@@ -19,6 +19,7 @@ public interface StudentRepository extends JpaRepository<Student,Integer> {
               Double cgpa, Integer departmentId);
       long countByDepartment_Id(Integer departmentId);
       boolean existsByNameIgnoreCase(String name);
+      java.util.Optional<Student> findByRegisterNumberIgnoreCase(String registerNumber);
       List<Student> findByNameContainingIgnoreCase(String name);
       List<Student> findByCgpaGreaterThan(Double cgpa);
       List<Student> findByEmailIgnoreCase(String email);

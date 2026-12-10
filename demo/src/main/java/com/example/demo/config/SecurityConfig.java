@@ -23,6 +23,9 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+
+import static org.springframework.security.authorization.AuthorityReactiveAuthorizationManager.hasAnyRole;
+
 @Configuration
 public class SecurityConfig {
     @Bean
@@ -75,6 +78,10 @@ public class SecurityConfig {
                         ).hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers("/students/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
+                        .requestMatchers("/api/semesters", "/api/semesters/**")
+                                               .hasRole("DEPARTMENT_ADMIN")
+                                             .requestMatchers(HttpMethod.GET, "/api/attendance/**")
+                                    .hasAnyRole("USER", "DEPARTMENT_ADMIN")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers(
                                 HttpMethod.GET,

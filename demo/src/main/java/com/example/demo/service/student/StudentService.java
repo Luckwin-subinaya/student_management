@@ -192,6 +192,24 @@ public class StudentService {
         return repository.save(student);
     }
 
+        @Transactional
+   public Student setRegisterNumber(int id, String registerNumber, String username) {
+               AppUser actor = findActor(username);
+               requireDepartmentAdmin(actor);
+                Student student = findStudentForActor(id, actor);
+                String value = registerNumber.trim().toUpperCase(java.util.Locale.ROOT);
+
+                        repository.findByRegisterNumberIgnoreCase(value)
+                                .filter(other -> !other.getId().equals(student.getId()))
+                                .ifPresent(other -> {
+                                throw new StudentAlreadyExistsException(
+                                                "This register number is already used");
+                            });
+
+                        student.setRegisterNumber(value);
+                return repository.save(student);
+            }
+
     @Transactional
     public void deleteStudent(int id, String username) {
         AppUser actor = findActor(username);

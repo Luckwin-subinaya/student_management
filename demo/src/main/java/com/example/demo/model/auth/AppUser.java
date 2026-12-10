@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.ManyToOne;
 @Entity
 @Table(name = "app_users")
 public class AppUser {
@@ -31,6 +32,7 @@ public class AppUser {
     @OneToOne
     @JoinColumn(name = "student_id", unique = true)
     private Student student;
+    @ManyToOne
     @JoinColumn(name = "department_id")
     private Department department;
 

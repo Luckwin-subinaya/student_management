@@ -118,6 +118,15 @@ public class StudentController {
         return mapper.toResponse(updatedStudent);
     }
 
+    @PutMapping("/id/{id}/register-number")
+    public StudentResponse setRegisterNumber(
+           @PathVariable int id,
+           @Valid @RequestBody com.example.demo.dto.student.RegisterNumberRequest request,
+            Principal principal) {
+                return mapper.toResponse(service.setRegisterNumber(
+                              id, request.registerNumber(), principal.getName()));
+            }
+
     @DeleteMapping("/id/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteStudent(@PathVariable int id, Principal principal) {

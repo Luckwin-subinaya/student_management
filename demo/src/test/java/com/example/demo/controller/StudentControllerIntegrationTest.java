@@ -44,7 +44,7 @@ class StudentControllerIntegrationTest {
         Student savedStudent = new Student(null, "Jordan Lee", null, 3.7, "jordan@example.com");
         StudentResponse response =
                 new StudentResponse(
-                        12, "Jordan Lee", 3, "Science", 3.7, "jordan@example.com");
+                        12, "Jordan Lee", 3, "Science", 3.7, "jordan@example.com",null,null);
 
         when(service.addStudent(
                 "Jordan Lee", 3, 3.7, "jordan@example.com", "dept-admin"))
