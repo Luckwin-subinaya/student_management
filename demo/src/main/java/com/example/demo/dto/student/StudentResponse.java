@@ -6,6 +6,6 @@ public record StudentResponse(
         Integer departmentId,
         String department,
         Double cgpa,
-        String email) {
-
+        String email,
+        String registerNumber) {
 }

@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
-//import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -75,32 +74,21 @@ public class SecurityConfig {
                         ).hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers("/students/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
-                        //.requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/semesters", "/api/semesters/**")
+                        .hasRole("DEPARTMENT_ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/attendance/**")
+                        .hasAnyRole("USER", "DEPARTMENT_ADMIN")
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/courses",
+                               "/courses",
                                 "/courses/**"
                         ).hasRole("USER")
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/courses/*/enroll"
                         ).hasRole("USER")
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/admin/departments",
-                                "/admin/department-admins",
-                                "/admin/courses"
-                        ).hasRole("SUPERADMIN")
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/admin/departments",
-                                "/admin/department-admins"
-                        ).hasRole("SUPERADMIN")
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/admin/students/*/account"
-                        ).hasRole("DEPARTMENT_ADMIN")
-                        .requestMatchers("/admin/**").denyAll()
+                        .requestMatchers("/admin/**")
+                        .hasAnyRole("SUPERADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));

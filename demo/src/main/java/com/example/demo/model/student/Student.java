@@ -1,5 +1,7 @@
 package com.example.demo.model.student;
 
+import jakarta.persistence.Column;
+
 import com.example.demo.model.department.Department;
 
 import jakarta.persistence.Entity;
@@ -10,12 +12,13 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-@Entity 
-@Table(name="students") 
+@Entity
+@Table(name="students")
+@org.hibernate.annotations.DynamicUpdate // only changed columns are written
 public class Student {
 
-    @Id 
-    @GeneratedValue(strategy = GenerationType.IDENTITY) 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
     private String name;
     private String email;
@@ -24,7 +27,11 @@ public class Student {
     @ManyToOne
     @JoinColumn(name = "department_id")
     private Department department;
-    
+
+
+    @Column(unique = true, length = 30)
+    private String registerNumber;
+
     public Student(){
 
     }
@@ -44,7 +51,7 @@ public class Student {
     }
     public Department getDepartment(){
         return department;
-    } 
+    }
 
     public void setId(Integer id){
         this.id=id;
@@ -68,7 +75,11 @@ public class Student {
         return cgpa;
     }
 
+    public String getRegisterNumber() {
+        return registerNumber;
+    }
 
-
-    
+    public void setRegisterNumber(String registerNumber) {
+        this.registerNumber = registerNumber;
+    }
 }

@@ -32,7 +32,6 @@ public class AppUser {
     @OneToOne
     @JoinColumn(name = "student_id", unique = true)
     private Student student;
-
     @ManyToOne
     @JoinColumn(name = "department_id")
     private Department department;

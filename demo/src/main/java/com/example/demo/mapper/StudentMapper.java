@@ -11,5 +11,6 @@ public interface StudentMapper {
 
     @Mapping(target = "departmentId", source = "department.id")
     @Mapping(target = "department", source = "department.department")
+    @Mapping(target = "registerNumber", source = "registerNumber")
     StudentResponse toResponse(Student student);
 }

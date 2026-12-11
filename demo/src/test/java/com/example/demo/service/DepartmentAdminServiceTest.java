@@ -68,7 +68,11 @@ class DepartmentAdminServiceTest {
         when(passwordEncoder.encode("test-admin-password"))
                 .thenReturn("encoded-password");
         when(appUserRepository.save(any(AppUser.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> {
+                    AppUser savedAdmin = invocation.getArgument(0);
+                    ReflectionTestUtils.setField(savedAdmin, "id", 1L);
+                    return savedAdmin;
+                });
 
         DepartmentAdminResponse response = service.create(
                 new CreateDepartmentAdminRequest(

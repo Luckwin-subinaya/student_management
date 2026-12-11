@@ -169,19 +169,58 @@ public class StudentService {
             String email,
             String username) {
         AppUser actor = findActor(username);
-        Department assignedDepartment = requireDepartmentAdmin(actor);
+        requireDepartmentAdmin(actor);
         Student student = findStudentForActor(id, actor);
 
-        if (!Objects.equals(departmentId, assignedDepartment.getId())) {
-            throw new AccessDeniedException(
-                    "Department admins cannot move students to another department");
+        Department currentDepartment = student.getDepartment();
+        Department targetDepartment;
+        if (currentDepartment != null
+                && Objects.equals(currentDepartment.getId(), departmentId)) {
+            targetDepartment = currentDepartment;
+        } else {
+            targetDepartment = departmentRepository.findByIdForUpdate(departmentId)
+                    .orElseThrow(() -> new DepartmentNotFoundException(
+                            "Department not found with id " + departmentId));
+            ensureDepartmentHasCapacity(targetDepartment.getId());
         }
 
         student.setName(name);
-        student.setDepartment(assignedDepartment);
+        student.setDepartment(targetDepartment);
         student.setCgpa(cgpa);
         student.setEmail(email);
 
+        return repository.save(student);
+    }
+
+    @Transactional
+    public Student addStudent(String name, Integer departmentId, Double cgpa,
+            String email, String username, String registerNumber) {
+        Student saved = addStudent(name, departmentId, cgpa, email, username);
+        return setRegisterNumber(saved.getId(), registerNumber, username);
+    }
+
+    @Transactional
+    public Student updateStudent(int id, String name, Integer departmentId, Double cgpa,
+            String email, String username, String registerNumber) {
+        updateStudent(id, name, departmentId, cgpa, email, username);
+        return setRegisterNumber(id, registerNumber, username);
+    }
+
+    @Transactional
+    public Student setRegisterNumber(int id, String registerNumber, String username) {
+        AppUser actor = findActor(username);
+        requireDepartmentAdmin(actor);
+        Student student = findStudentForActor(id, actor);
+        String value = registerNumber.trim().toUpperCase(java.util.Locale.ROOT);
+
+        repository.findByRegisterNumberIgnoreCase(value)
+                .filter(other -> !other.getId().equals(student.getId()))
+                .ifPresent(other -> {
+                    throw new StudentAlreadyExistsException(
+                            "This register number is already used");
+                });
+
+        student.setRegisterNumber(value);
         return repository.save(student);
     }
 

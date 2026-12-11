@@ -51,7 +51,8 @@ public class StudentController {
                 st.departmentId(),
                 st.cgpa(),
                 st.email(),
-                principal.getName()
+                principal.getName(),
+                st.registerNumber()
         );
         return mapper.toResponse(savedStudent);
     }
@@ -113,7 +114,8 @@ public class StudentController {
                 request.departmentId(),
                 request.cgpa(),
                 request.email(),
-                principal.getName()
+                principal.getName(),
+                request.registerNumber()
         );
         return mapper.toResponse(updatedStudent);
     }
