@@ -20,9 +20,11 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -50,7 +52,11 @@ public class CourseService {
     }
 
     @Transactional
-    public void createCourse(CourseCreateRequest request) {
+    public void createCourse(
+            CourseCreateRequest request,
+            String actorUsername) {
+        requireSuperadmin(actorUsername);
+
         String code = request.code().trim().toUpperCase();
         String name = request.name().trim();
 
@@ -93,38 +99,34 @@ public class CourseService {
 
         return courseRepository.findByActiveTrueOrderByNameAsc()
                 .stream()
-                .map(course -> {
-                    CourseDepartmentAllocation allocation = allocationRepository
-                            .findByCourse_IdAndDepartment_Id(
-                                    course.getId(),
-                                    departmentId
-                            )
-                            .orElse(null);
+                .flatMap(course -> allocationRepository
+                        .findByCourse_IdAndDepartment_Id(
+                                course.getId(),
+                                departmentId
+                        )
+                        .stream()
+                        .filter(allocation -> allocation.getSeatLimit() > 0)
+                        .map(allocation -> {
+                            long enrolled = enrollmentRepository
+                                    .countByCourse_IdAndStudent_Department_Id(
+                                            course.getId(),
+                                            departmentId
+                                    );
 
-                    int seatLimit = allocation == null
-                            ? 0
-                            : allocation.getSeatLimit();
-                    int percentage = allocation == null
-                            ? 0
-                            : allocation.getAllocationPercent();
-
-                    long enrolled = enrollmentRepository
-                            .countByCourse_IdAndStudent_Department_Id(
+                            return new CourseAvailabilityResponse(
                                     course.getId(),
-                                    departmentId
+                                    course.getCode(),
+                                    course.getName(),
+                                    course.getTotalSeats(),
+                                    allocation.getAllocationPercent(),
+                                    allocation.getSeatLimit(),
+                                    enrolled,
+                                    Math.max(
+                                            0,
+                                            allocation.getSeatLimit() - enrolled
+                                    )
                             );
-
-                    return new CourseAvailabilityResponse(
-                            course.getId(),
-                            course.getCode(),
-                            course.getName(),
-                            course.getTotalSeats(),
-                            percentage,
-                            seatLimit,
-                            enrolled,
-                            Math.max(0, seatLimit - enrolled)
-                    );
-                })
+                        }))
                 .toList();
     }
 
@@ -200,6 +202,18 @@ public class CourseService {
         }
 
         return seatLimits;
+    }
+
+    private void requireSuperadmin(String username) {
+        AppUser actor = appUserRepository
+                .findByUsername(username.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(() ->
+                        new AccessDeniedException("Authenticated user was not found"));
+
+        if (!"SUPERADMIN".equals(actor.getRole())) {
+            throw new AccessDeniedException(
+                    "Only the superadmin can create courses");
+        }
     }
 
     private record SeatRemainder(Integer departmentId, int remainder) {

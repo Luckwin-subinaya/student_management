@@ -78,11 +78,7 @@ public class SecurityConfig {
                         ).hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers("/students/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
-                        .requestMatchers("/api/semesters", "/api/semesters/**")
-                                               .hasRole("DEPARTMENT_ADMIN")
-                                             .requestMatchers(HttpMethod.GET, "/api/attendance/**")
-                                    .hasAnyRole("USER", "DEPARTMENT_ADMIN")
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        //.requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/courses",
@@ -92,6 +88,22 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/courses/*/enroll"
                         ).hasRole("USER")
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/admin/departments",
+                                "/admin/department-admins",
+                                "/admin/courses"
+                        ).hasRole("SUPERADMIN")
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/admin/departments",
+                                "/admin/department-admins"
+                        ).hasRole("SUPERADMIN")
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/admin/students/*/account"
+                        ).hasRole("DEPARTMENT_ADMIN")
+                        .requestMatchers("/admin/**").denyAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));

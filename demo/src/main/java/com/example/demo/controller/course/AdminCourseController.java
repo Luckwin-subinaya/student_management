@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
+
 @RestController
 @RequestMapping("/admin/courses")
 @SecurityRequirement(name = "bearerAuth")
@@ -25,7 +27,9 @@ public class AdminCourseController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public void createCourse(@Valid @RequestBody CourseCreateRequest request) {
-        courseService.createCourse(request);
+    public void createCourse(
+            @Valid @RequestBody CourseCreateRequest request,
+            Principal principal) {
+        courseService.createCourse(request, principal.getName());
     }
 }

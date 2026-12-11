@@ -169,23 +169,16 @@ public class StudentService {
             String email,
             String username) {
         AppUser actor = findActor(username);
-        requireDepartmentAdmin(actor);
+        Department assignedDepartment = requireDepartmentAdmin(actor);
         Student student = findStudentForActor(id, actor);
 
-        Department currentDepartment = student.getDepartment();
-        Department targetDepartment;
-        if (currentDepartment != null
-                && Objects.equals(currentDepartment.getId(), departmentId)) {
-            targetDepartment = currentDepartment;
-        } else {
-            targetDepartment = departmentRepository.findByIdForUpdate(departmentId)
-                    .orElseThrow(() -> new DepartmentNotFoundException(
-                            "Department not found with id " + departmentId));
-            ensureDepartmentHasCapacity(targetDepartment.getId());
+        if (!Objects.equals(departmentId, assignedDepartment.getId())) {
+            throw new AccessDeniedException(
+                    "Department admins cannot move students to another department");
         }
 
         student.setName(name);
-        student.setDepartment(targetDepartment);
+        student.setDepartment(assignedDepartment);
         student.setCgpa(cgpa);
         student.setEmail(email);
 
