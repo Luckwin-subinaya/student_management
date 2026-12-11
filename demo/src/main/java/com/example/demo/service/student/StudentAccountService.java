@@ -9,7 +9,9 @@ import com.example.demo.repository.student.StudentRepository;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,11 +36,36 @@ public class StudentAccountService {
     @Transactional
     public StudentAccountResponse createOrLink(
             Integer studentId,
-            StudentAccountRequest request) {
+            StudentAccountRequest request,
+            String actorUsername) {
+
+        String normalizedActorUsername = actorUsername == null
+                ? ""
+                : actorUsername.trim().toLowerCase(Locale.ROOT);
+
+        AppUser actor = appUserRepository
+                .findByUsername(normalizedActorUsername)
+                .orElseThrow(() ->
+                        new AccessDeniedException("Authenticated admin was not found"));
+
+        if (!"DEPARTMENT_ADMIN".equals(actor.getRole())
+                || actor.getDepartment() == null) {
+            throw new AccessDeniedException(
+                    "A department admin account is required");
+        }
+
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Student not found with id " + studentId));
+
+        if (student.getDepartment() == null
+                || !Objects.equals(
+                student.getDepartment().getId(),
+                actor.getDepartment().getId())) {
+            throw new AccessDeniedException(
+                    "Department admins can only link accounts to students in their department");
+        }
 
         if (appUserRepository.existsByStudent_Id(studentId)) {
             throw new ResponseStatusException(
