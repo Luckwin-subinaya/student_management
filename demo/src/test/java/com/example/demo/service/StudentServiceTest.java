@@ -14,6 +14,7 @@ import com.example.demo.model.auth.AppUser;
 import com.example.demo.model.department.Department;
 import com.example.demo.model.student.Student;
 import com.example.demo.repository.auth.AppUserRepository;
+import com.example.demo.repository.attendance.SemesterRepository;
 import com.example.demo.repository.department.DepartmentRepository;
 import com.example.demo.repository.student.StudentRepository;
 import com.example.demo.service.student.StudentService;
@@ -31,6 +32,7 @@ class StudentServiceTest {
     private StudentRepository repository;
     private DepartmentRepository departmentRepository;
     private AppUserRepository appUserRepository;
+    private SemesterRepository semesterRepository;
     private StudentService service;
     private AppUser departmentAdmin;
     private Department assignedDepartment;
@@ -41,8 +43,9 @@ class StudentServiceTest {
         repository = org.mockito.Mockito.mock(StudentRepository.class);
         departmentRepository = org.mockito.Mockito.mock(DepartmentRepository.class);
         appUserRepository = org.mockito.Mockito.mock(AppUserRepository.class);
+        semesterRepository = org.mockito.Mockito.mock(SemesterRepository.class);
         service = new StudentService(
-                repository, departmentRepository, appUserRepository);
+                repository, departmentRepository, appUserRepository, semesterRepository);
 
         assignedDepartment = org.mockito.Mockito.mock(Department.class);
         when(assignedDepartment.getId()).thenReturn(1);
@@ -69,6 +72,7 @@ class StudentServiceTest {
                 1,
                 8.3,
                 " aliya@example.com ",
+                " ab-101 ",
                 "dept-admin"
         );
 
@@ -76,6 +80,7 @@ class StudentServiceTest {
         verify(repository).save(studentCaptor.capture());
         assertEquals("Aliya", studentCaptor.getValue().getName());
         assertEquals("aliya@example.com", studentCaptor.getValue().getEmail());
+        assertEquals("AB-101", studentCaptor.getValue().getRegisterNumber());
         assertEquals(assignedDepartment, result.getDepartment());
     }
 
@@ -86,7 +91,7 @@ class StudentServiceTest {
         assertThrows(
                 StudentAlreadyExistsException.class,
                 () -> service.addStudent(
-                        " Aliya", 1, 8.3, "aliya@example.com", "dept-admin")
+                        " Aliya", 1, 8.3, "aliya@example.com", "AB-101", "dept-admin")
         );
 
         verify(repository, never()).save(any(Student.class));
@@ -101,7 +106,23 @@ class StudentServiceTest {
         assertThrows(
                 StudentAlreadyExistsException.class,
                 () -> service.addStudent(
-                        "Aliya", 1, 8.3, " aliya@example.com ", "dept-admin")
+                        "Aliya", 1, 8.3, " aliya@example.com ", "AB-101", "dept-admin")
+        );
+
+        verify(repository, never()).save(any(Student.class));
+        verifyNoInteractions(departmentRepository);
+    }
+
+    @Test
+    void addStudentRejectsDuplicateRegisterNumber() {
+        when(repository.existsByNameIgnoreCase("Aliya")).thenReturn(false);
+        when(repository.existsByEmailIgnoreCase("aliya@example.com")).thenReturn(false);
+        when(repository.existsByRegisterNumberIgnoreCase("AB-101")).thenReturn(true);
+
+        assertThrows(
+                StudentAlreadyExistsException.class,
+                () -> service.addStudent(
+                        "Aliya", 1, 8.3, "aliya@example.com", "ab-101", "dept-admin")
         );
 
         verify(repository, never()).save(any(Student.class));
@@ -117,7 +138,7 @@ class StudentServiceTest {
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
                 () -> service.addStudent(
-                        "Aliya", 1, 8.3, "aliya@example.com", "dept-admin")
+                        "Aliya", 1, 8.3, "aliya@example.com", "AB-101", "dept-admin")
         );
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
@@ -129,7 +150,7 @@ class StudentServiceTest {
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.addStudent(
-                        "Aliya", 2, 8.3, "aliya@example.com", "dept-admin")
+                        "Aliya", 2, 8.3, "aliya@example.com", "AB-101", "dept-admin")
         );
 
         verifyNoInteractions(repository);
@@ -176,7 +197,7 @@ class StudentServiceTest {
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.addStudent(
-                        "Aliya", 1, 8.3, "aliya@example.com", "user")
+                        "Aliya", 1, 8.3, "aliya@example.com", "AB-101", "user")
         );
 
         verifyNoInteractions(repository);
@@ -215,6 +236,7 @@ class StudentServiceTest {
                         2,
                         3.8,
                         "jordan@example.com",
+                        "JL-004",
                         "dept-admin")
         );
 
@@ -239,6 +261,7 @@ class StudentServiceTest {
                 2,
                 3.8,
                 "jordan@example.com",
+                "JL-004",
                 "dept-admin"
         );
 

@@ -84,6 +84,7 @@ function StudentDetailsPage({ students }) {
       <h1>{student.name}</h1>
 
       <DetailItem label="Student ID" value={student.id} />
+      <DetailItem label="Register Number" value={student.registerNumber} />
       <DetailItem label="Department" value={getDepartmentName(student.departmentId)} />
       <DetailItem label="CGPA" value={student.cgpa.toFixed(2)} />
       <DetailItem label="Email" value={student.email} />
@@ -92,5 +93,4 @@ function StudentDetailsPage({ students }) {
     </section>
   );
 }
-
 

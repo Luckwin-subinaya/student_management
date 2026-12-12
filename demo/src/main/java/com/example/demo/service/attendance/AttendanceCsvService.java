@@ -9,6 +9,8 @@ import com.example.demo.model.student.Student;
 import com.example.demo.repository.attendance.SemesterRepository;
 import com.example.demo.repository.student.StudentRepository;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.Month;
 import java.util.ArrayList;
@@ -25,7 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class AttendanceCsvService {
 
-    private record Row(Student student, int working, int present) {
+    private record Row(Student student, BigDecimal percentage) {
     }
 
     private final SemesterRepository semesters;
@@ -65,17 +67,24 @@ public class AttendanceCsvService {
             throw invalid("CSV must contain exactly the same " + roster.size()
                     + " students as the first upload");
         }
-        if (roster.isEmpty()) {
-            for (Row row : rows) {
-                if (row.student().getSemester(semester.getSemesterNumber()) != null) {
-                    throw invalid(row.student().getRegisterNumber()
-                            + " already has attendance for semester " + semester.getSemesterNumber());
-                }
+        for (Row row : rows) {
+            var attendance =
+                    row.student().getAttendanceForSemester(semester.getId());
+            boolean alreadyHasAttendance =
+                    attendance != null && attendance.getPercentage() != null;
+            if (roster.isEmpty() && alreadyHasAttendance) {
+                throw invalid(row.student().getRegisterNumber()
+                        + " already has attendance for semester "
+                        + semester.getSemesterNumber());
+            } else if (!roster.isEmpty() && !alreadyHasAttendance) {
+                throw invalid(row.student().getRegisterNumber()
+                        + " is missing previously uploaded attendance for this semester");
             }
         }
 
-        rows.forEach(r -> r.student().addAttendance(
-                semester.getSemesterNumber(), r.present(), r.working()));
+        int previousMonths = semester.months().size();
+        rows.forEach(row -> row.student().recordMonthlyAttendance(
+                semester, row.percentage(), previousMonths));
         semester.recordUpload(month, ids);
 
         return new AttendanceUploadResponse(SemesterResponse.from(semester),
@@ -134,8 +143,13 @@ public class AttendanceCsvService {
             } else if (student.getDepartment() == null || !Objects.equals(
                     student.getDepartment().getId(), semester.getDepartment().getId())) {
                 errors.add(at + c[0] + " is not in this department");
-            } else if (rows.put(student.getId(), new Row(student, working, present)) != null) {
-                errors.add(at + "duplicate row for " + c[0]);
+            } else {
+                BigDecimal percentage = BigDecimal.valueOf(present)
+                        .multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(working), 8, RoundingMode.HALF_UP);
+                if (rows.put(student.getId(), new Row(student, percentage)) != null) {
+                    errors.add(at + "duplicate row for " + c[0]);
+                }
             }
         }
         if (!errors.isEmpty()) {

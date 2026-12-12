@@ -1,17 +1,26 @@
 package com.example.demo.model.student;
 
 import com.example.demo.model.department.Department;
+import com.example.demo.model.attendance.Semester;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
-import jakarta.persistence.Embedded;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @Entity 
 @Table(name="students")
@@ -31,53 +40,12 @@ public class Student {
     @Column(unique = true, length = 30)
     private String registerNumber;
 
-    @Embedded
-    @AttributeOverride(name = "presentDays", column = @Column(name = "sem1_present_days"))
-    @AttributeOverride(name = "workingDays", column = @Column(name = "sem1_working_days"))
-    @AttributeOverride(name = "percentage", column = @Column(name = "sem1_percentage", precision = 5, scale = 2))
-    private SemesterStats sem1;
-
-    @Embedded
-    @AttributeOverride(name = "presentDays", column = @Column(name = "sem2_present_days"))
-    @AttributeOverride(name = "workingDays", column = @Column(name = "sem2_working_days"))
-    @AttributeOverride(name = "percentage", column = @Column(name = "sem2_percentage", precision = 5, scale = 2))
-    private SemesterStats sem2;
-
-    @Embedded
-    @AttributeOverride(name = "presentDays", column = @Column(name = "sem3_present_days"))
-    @AttributeOverride(name = "workingDays", column = @Column(name = "sem3_working_days"))
-    @AttributeOverride(name = "percentage", column = @Column(name = "sem3_percentage", precision = 5, scale = 2))
-    private SemesterStats sem3;
-
-    @Embedded
-    @AttributeOverride(name = "presentDays", column = @Column(name = "sem4_present_days"))
-    @AttributeOverride(name = "workingDays", column = @Column(name = "sem4_working_days"))
-    @AttributeOverride(name = "percentage", column = @Column(name = "sem4_percentage", precision = 5, scale = 2))
-    private SemesterStats sem4;
-
-    @Embedded
-    @AttributeOverride(name = "presentDays", column = @Column(name = "sem5_present_days"))
-    @AttributeOverride(name = "workingDays", column = @Column(name = "sem5_working_days"))
-    @AttributeOverride(name = "percentage", column = @Column(name = "sem5_percentage", precision = 5, scale = 2))
-    private SemesterStats sem5;
-
-    @Embedded
-    @AttributeOverride(name = "presentDays", column = @Column(name = "sem6_present_days"))
-    @AttributeOverride(name = "workingDays", column = @Column(name = "sem6_working_days"))
-    @AttributeOverride(name = "percentage", column = @Column(name = "sem6_percentage", precision = 5, scale = 2))
-    private SemesterStats sem6;
-
-    @Embedded
-    @AttributeOverride(name = "presentDays", column = @Column(name = "sem7_present_days"))
-    @AttributeOverride(name = "workingDays", column = @Column(name = "sem7_working_days"))
-    @AttributeOverride(name = "percentage", column = @Column(name = "sem7_percentage", precision = 5, scale = 2))
-    private SemesterStats sem7;
-
-    @Embedded
-    @AttributeOverride(name = "presentDays", column = @Column(name = "sem8_present_days"))
-    @AttributeOverride(name = "workingDays", column = @Column(name = "sem8_working_days"))
-    @AttributeOverride(name = "percentage", column = @Column(name = "sem8_percentage", precision = 5, scale = 2))
-    private SemesterStats sem8;
+    @OneToMany(
+            mappedBy = "student",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.EAGER)
+    private List<StudentSemesterAttendance> semesterAttendances = new ArrayList<>();
     public Student(){
 
     }
@@ -129,49 +97,47 @@ public class Student {
         this.registerNumber = registerNumber;
     }
 
-    public SemesterStats getSemester(int number) {
-        return switch (number) {
-            case 1 -> sem1;
-            case 2 -> sem2;
-            case 3 -> sem3;
-            case 4 -> sem4;
-            case 5 -> sem5;
-            case 6 -> sem6;
-            case 7 -> sem7;
-            case 8 -> sem8;
-            default -> throw new IllegalArgumentException("Semester must be 1 to 8");
-        };
+    public StudentSemesterAttendance getAttendanceForSemester(Integer semesterId) {
+        return semesterAttendances.stream()
+                .filter(attendance -> Objects.equals(
+                        attendance.getSemester().getId(), semesterId))
+                .findFirst()
+                .orElse(null);
     }
 
-    public void addAttendance(int number, int present, int working) {
-        SemesterStats stats = getSemester(number);
-        if (stats == null) {
-            stats = new SemesterStats();
-            switch (number) {
-                case 1 -> sem1 = stats;
-                case 2 -> sem2 = stats;
-                case 3 -> sem3 = stats;
-                case 4 -> sem4 = stats;
-                case 5 -> sem5 = stats;
-                case 6 -> sem6 = stats;
-                case 7 -> sem7 = stats;
-                case 8 -> sem8 = stats;
-                default -> throw new IllegalArgumentException("Semester must be 1 to 8");
+    public void initializeSemesterAttendance(Semester semester) {
+        if (getAttendanceForSemester(semester.getId()) == null) {
+            semesterAttendances.add(new StudentSemesterAttendance(this, semester, null));
+        }
+    }
+
+    public void recordMonthlyAttendance(
+            Semester semester, BigDecimal monthlyPercentage, int previousMonths) {
+        StudentSemesterAttendance attendance = getAttendanceForSemester(semester.getId());
+        if (attendance == null) {
+            if (previousMonths != 0) {
+                throw new IllegalStateException(
+                        "Attendance percentage is missing for a previously uploaded semester");
             }
+            attendance = new StudentSemesterAttendance(this, semester, monthlyPercentage);
+            semesterAttendances.add(attendance);
+        } else {
+            attendance.addMonthlyPercentage(monthlyPercentage, previousMonths);
         }
-        stats.add(present, working);
     }
 
-    public java.util.Map<String, java.math.BigDecimal> getSemesterAttendance() {
-        var result = new java.util.LinkedHashMap<String, java.math.BigDecimal>();
-        for (int i = 1; i <= 8; i++) {
-            SemesterStats stats = getSemester(i);
-            result.put("sem" + i, stats == null ? null : stats.getPercentage());
-        }
+    public Map<String, BigDecimal> getSemesterAttendance() {
+        Map<String, BigDecimal> result = new LinkedHashMap<>();
+        semesterAttendances.stream()
+                .sorted(Comparator
+                        .comparing((StudentSemesterAttendance attendance) ->
+                                attendance.getSemester().getAcademicYear())
+                        .thenComparingInt(attendance ->
+                                attendance.getSemester().getSemesterNumber()))
+                .forEach(attendance -> result.put(
+                        "Semester " + attendance.getSemester().getSemesterNumber()
+                                + " (" + attendance.getSemester().getAcademicYear() + ")",
+                        attendance.getPercentage()));
         return result;
     }
-
-
-
-    
 }

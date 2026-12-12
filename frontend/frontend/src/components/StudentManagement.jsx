@@ -12,11 +12,21 @@ export default function StudentManagement({ students, setStudents, setNotice }) 
 
   const filtered = students.filter(s =>
     (s.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.email.toLowerCase().includes(search.toLowerCase())) &&
+      s.email.toLowerCase().includes(search.toLowerCase()) ||
+      s.registerNumber?.toLowerCase().includes(search.toLowerCase())) &&
     (!department || s.departmentId === Number(department))
   );
 
   function save(data) {
+    const duplicateRegisterNumber = students.some(s =>
+      s.registerNumber?.toUpperCase() === data.registerNumber &&
+      s.id !== selected?.id
+    );
+    if (duplicateRegisterNumber) {
+      alert("This register number is already used.");
+      return;
+    }
+
     if (selected) {
       setStudents(students.map(s =>
         s.id === selected.id ? { ...s, ...data } : s
@@ -49,7 +59,7 @@ export default function StudentManagement({ students, setStudents, setNotice }) 
 
       <div className="student-controls">
         <input className="student-search"
-          placeholder="Search by name or email"
+          placeholder="Search by name, register number or email"
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
@@ -98,6 +108,7 @@ export default function StudentManagement({ students, setStudents, setNotice }) 
 function StudentForm({ student, onSave, onClose }) {
   const [form, setForm] = useState({
     name: student?.name || "",
+    registerNumber: student?.registerNumber || "",
     email: student?.email || "",
     departmentId: student ? String(student.departmentId) : "",
     cgpa: student ? String(student.cgpa) : ""
@@ -110,7 +121,10 @@ function StudentForm({ student, onSave, onClose }) {
   function submit(e) {
     e.preventDefault();
 
-    if (!form.name.trim() || !form.email.trim() ||
+    const registerNumber = form.registerNumber.trim().toUpperCase();
+    if (!form.name.trim() || !registerNumber ||
+        !/^[A-Z0-9-]{1,30}$/.test(registerNumber) ||
+        !form.email.trim() ||
         !form.departmentId || form.cgpa === "" ||
         !Number.isFinite(Number(form.cgpa)) ||
         Number(form.cgpa) < 0) {
@@ -121,6 +135,7 @@ function StudentForm({ student, onSave, onClose }) {
     onSave({
       ...form,
       name: form.name.trim(),
+      registerNumber,
       email: form.email.trim(),
       departmentId: Number(form.departmentId),
       cgpa: Number(form.cgpa)
@@ -135,6 +150,11 @@ function StudentForm({ student, onSave, onClose }) {
         <Field label="Name">
           <input name="name" placeholder="Enter name"
             value={form.name} onChange={update} />
+        </Field>
+
+        <Field label="Register Number">
+          <input name="registerNumber" placeholder="Enter register number"
+            value={form.registerNumber} onChange={update} />
         </Field>
 
         <Field label="Email">

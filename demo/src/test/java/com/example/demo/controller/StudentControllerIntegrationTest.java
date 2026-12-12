@@ -42,12 +42,14 @@ class StudentControllerIntegrationTest {
     @Test
     void postStudentReturnsCreatedStudentResponse() throws Exception {
         Student savedStudent = new Student(null, "Jordan Lee", null, 3.7, "jordan@example.com");
+        savedStudent.setRegisterNumber("CS-001");
         StudentResponse response =
                 new StudentResponse(
-                        12, "Jordan Lee", 3, "Science", 3.7, "jordan@example.com",null,null);
+                        12, "Jordan Lee", 3, "Science", 3.7, "jordan@example.com",
+                        "CS-001", null);
 
         when(service.addStudent(
-                "Jordan Lee", 3, 3.7, "jordan@example.com", "dept-admin"))
+                "Jordan Lee", 3, 3.7, "jordan@example.com", "CS-001", "dept-admin"))
                 .thenReturn(savedStudent);
         when(mapper.toResponse(savedStudent)).thenReturn(response);
 
@@ -59,7 +61,8 @@ class StudentControllerIntegrationTest {
                                   "name": "Jordan Lee",
                                   "departmentId": 3,
                                   "cgpa": 3.7,
-                                  "email": "jordan@example.com"
+                                  "email": "jordan@example.com",
+                                  "registerNumber": "CS-001"
                                 }
                                 """))
                 .andExpect(status().isOk())
@@ -67,10 +70,11 @@ class StudentControllerIntegrationTest {
                 .andExpect(jsonPath("$.name").value("Jordan Lee"))
                 .andExpect(jsonPath("$.departmentId").value(3))
                 .andExpect(jsonPath("$.department").value("Science"))
-                .andExpect(jsonPath("$.email").value("jordan@example.com"));
+                .andExpect(jsonPath("$.email").value("jordan@example.com"))
+                .andExpect(jsonPath("$.registerNumber").value("CS-001"));
 
         verify(service).addStudent(
-                "Jordan Lee", 3, 3.7, "jordan@example.com", "dept-admin");
+                "Jordan Lee", 3, 3.7, "jordan@example.com", "CS-001", "dept-admin");
     }
 
     @Test
@@ -84,7 +88,8 @@ class StudentControllerIntegrationTest {
                                   "name": "Jordan Lee",
                                   "departmentId": 3,
                                   "cgpa": 3.7,
-                                  "email": "not-an-email"
+                                  "email": "not-an-email",
+                                  "registerNumber": "CS-001"
                                 }
                                 """))
                 .andExpect(status().isBadRequest());
@@ -94,6 +99,32 @@ class StudentControllerIntegrationTest {
                 any(Integer.class),
                 any(Double.class),
                 any(String.class),
+                any(String.class),
+                any(String.class)
+        );
+    }
+
+    @Test
+    void postStudentWithoutRegisterNumberReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/students")
+                        .principal(() -> "dept-admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Jordan Lee",
+                                  "departmentId": 3,
+                                  "cgpa": 3.7,
+                                  "email": "jordan@example.com"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(service, never()).addStudent(
+                any(String.class),
+                any(Integer.class),
+                any(Double.class),
+                any(String.class),
+                any(String.class),
                 any(String.class)
         );
     }
@@ -101,7 +132,7 @@ class StudentControllerIntegrationTest {
     @Test
     void postDuplicateStudentReturnsConflict() throws Exception {
         when(service.addStudent(
-                "Jordan Lee", 3, 3.7, "jordan@example.com", "dept-admin"))
+                "Jordan Lee", 3, 3.7, "jordan@example.com", "CS-001", "dept-admin"))
                 .thenThrow(new StudentAlreadyExistsException(
                         "A student with this email already exists"
                 ));
@@ -114,7 +145,8 @@ class StudentControllerIntegrationTest {
                                   "name": "Jordan Lee",
                                   "departmentId": 3,
                                   "cgpa": 3.7,
-                                  "email": "jordan@example.com"
+                                  "email": "jordan@example.com",
+                                  "registerNumber": "CS-001"
                                 }
                                 """))
                 .andExpect(status().isConflict())

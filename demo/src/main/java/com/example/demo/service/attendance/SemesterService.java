@@ -5,8 +5,10 @@ import com.example.demo.exception.AttendanceException;
 import com.example.demo.model.attendance.Semester;
 import com.example.demo.model.auth.AppUser;
 import com.example.demo.model.department.Department;
+import com.example.demo.model.student.Student;
 import com.example.demo.repository.attendance.SemesterRepository;
 import com.example.demo.repository.auth.AppUserRepository;
+import com.example.demo.repository.student.StudentRepository;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
@@ -19,10 +21,15 @@ public class SemesterService {
 
     private final SemesterRepository semesters;
     private final AppUserRepository users;
+    private final StudentRepository students;
 
-    public SemesterService(SemesterRepository semesters, AppUserRepository users) {
+    public SemesterService(
+            SemesterRepository semesters,
+            AppUserRepository users,
+            StudentRepository students) {
         this.semesters = semesters;
         this.users = users;
+        this.students = students;
     }
 
     public Department adminDepartment(String username) {
@@ -53,8 +60,14 @@ public class SemesterService {
             throw new AttendanceException(HttpStatus.CONFLICT,
                     "This semester already exists for the department and year");
         }
-        return semesters.save(new Semester(request.semesterNumber(),
+        Semester semester = semesters.save(new Semester(request.semesterNumber(),
                 adminDepartment(username), request.academicYear(), request.requiredMonths()));
+        List<Student> departmentStudents =
+                students.findByDepartment_Id(request.departmentId());
+        departmentStudents.forEach(student ->
+                student.initializeSemesterAttendance(semester));
+        students.saveAll(departmentStudents);
+        return semester;
     }
 
     public List<Semester> list(String username) {

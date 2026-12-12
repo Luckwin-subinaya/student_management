@@ -7,6 +7,7 @@ import com.example.demo.model.auth.AppUser;
 import com.example.demo.model.department.Department;
 import com.example.demo.model.student.Student;
 import com.example.demo.repository.auth.AppUserRepository;
+import com.example.demo.repository.attendance.SemesterRepository;
 import com.example.demo.repository.department.DepartmentRepository;
 import com.example.demo.repository.student.StudentRepository;
 
@@ -28,14 +29,17 @@ public class StudentService {
     private final StudentRepository repository;
     private final DepartmentRepository departmentRepository;
     private final AppUserRepository appUserRepository;
+    private final SemesterRepository semesterRepository;
 
     public StudentService(
             StudentRepository repository,
             DepartmentRepository departmentRepository,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            SemesterRepository semesterRepository) {
         this.repository = repository;
         this.departmentRepository = departmentRepository;
         this.appUserRepository = appUserRepository;
+        this.semesterRepository = semesterRepository;
     }
 
     public List<Student> getAllStudents(String username) {
@@ -127,6 +131,7 @@ public class StudentService {
             Integer departmentId,
             Double cgpa,
             String email,
+            String registerNumber,
             String username) {
         AppUser actor = findActor(username);
         Department assignedDepartment = requireDepartmentAdmin(actor);
@@ -137,6 +142,7 @@ public class StudentService {
 
         String normalizedName = name.trim();
         String normalizedEmail = email.trim();
+        String normalizedRegisterNumber = normalizeRegisterNumber(registerNumber);
 
         if (repository.existsByNameIgnoreCase(normalizedName)) {
             throw new StudentAlreadyExistsException(
@@ -146,6 +152,10 @@ public class StudentService {
         if (repository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new StudentAlreadyExistsException(
                     "A student with this email already exists");
+        }
+        if (repository.existsByRegisterNumberIgnoreCase(normalizedRegisterNumber)) {
+            throw new StudentAlreadyExistsException(
+                    "This register number is already used");
         }
 
         Department lockedDepartment = departmentRepository
@@ -157,6 +167,10 @@ public class StudentService {
 
         Student student = new Student(
                 null, normalizedName, lockedDepartment, cgpa, normalizedEmail);
+        student.setRegisterNumber(normalizedRegisterNumber);
+        semesterRepository.findByDepartment_IdOrderByAcademicYearDescSemesterNumberAsc(
+                        lockedDepartment.getId())
+                .forEach(student::initializeSemesterAttendance);
         return repository.save(student);
     }
 
@@ -167,6 +181,7 @@ public class StudentService {
             Integer departmentId,
             Double cgpa,
             String email,
+            String registerNumber,
             String username) {
         AppUser actor = findActor(username);
         Department assignedDepartment = requireDepartmentAdmin(actor);
@@ -181,27 +196,21 @@ public class StudentService {
         student.setDepartment(assignedDepartment);
         student.setCgpa(cgpa);
         student.setEmail(email);
+        String normalizedRegisterNumber = normalizeRegisterNumber(registerNumber);
+        repository.findByRegisterNumberIgnoreCase(normalizedRegisterNumber)
+                .filter(other -> !other.getId().equals(student.getId()))
+                .ifPresent(other -> {
+                    throw new StudentAlreadyExistsException(
+                            "This register number is already used");
+                });
+        student.setRegisterNumber(normalizedRegisterNumber);
 
         return repository.save(student);
     }
 
-        @Transactional
-   public Student setRegisterNumber(int id, String registerNumber, String username) {
-               AppUser actor = findActor(username);
-               requireDepartmentAdmin(actor);
-                Student student = findStudentForActor(id, actor);
-                String value = registerNumber.trim().toUpperCase(java.util.Locale.ROOT);
-
-                        repository.findByRegisterNumberIgnoreCase(value)
-                                .filter(other -> !other.getId().equals(student.getId()))
-                                .ifPresent(other -> {
-                                throw new StudentAlreadyExistsException(
-                                                "This register number is already used");
-                            });
-
-                        student.setRegisterNumber(value);
-                return repository.save(student);
-            }
+    private String normalizeRegisterNumber(String registerNumber) {
+        return registerNumber.trim().toUpperCase(java.util.Locale.ROOT);
+    }
 
     @Transactional
     public void deleteStudent(int id, String username) {

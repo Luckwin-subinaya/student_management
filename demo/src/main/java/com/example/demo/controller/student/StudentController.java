@@ -51,6 +51,7 @@ public class StudentController {
                 st.departmentId(),
                 st.cgpa(),
                 st.email(),
+                st.registerNumber(),
                 principal.getName()
         );
         return mapper.toResponse(savedStudent);
@@ -113,19 +114,11 @@ public class StudentController {
                 request.departmentId(),
                 request.cgpa(),
                 request.email(),
+                request.registerNumber(),
                 principal.getName()
         );
         return mapper.toResponse(updatedStudent);
     }
-
-    @PutMapping("/id/{id}/register-number")
-    public StudentResponse setRegisterNumber(
-           @PathVariable int id,
-           @Valid @RequestBody com.example.demo.dto.student.RegisterNumberRequest request,
-            Principal principal) {
-                return mapper.toResponse(service.setRegisterNumber(
-                              id, request.registerNumber(), principal.getName()));
-            }
 
     @DeleteMapping("/id/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

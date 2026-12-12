@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
@@ -11,6 +12,11 @@ public record StudentRequest(
         @NotBlank(message = "Name is required")
         @Size(min = 2, max = 50, message = "Name must be between 2 and 50 characters")
         String name,
+
+        @NotBlank(message = "Register number is required")
+        @Pattern(regexp = "[A-Za-z0-9-]{1,30}",
+                message = "Use letters, digits or hyphen (max 30)")
+        String registerNumber,
 
         @NotNull(message = "Department ID is required")
         @Positive(message = "Department ID must be positive")

@@ -7,12 +7,12 @@ export const DEPARTMENTS = [
 ];
 
 export const INITIAL_STUDENTS = [
-  { id: 101, name: "Aarav Kumar", email: "aarav.kumar@example.com", departmentId: 1, cgpa: 8.9 },
-  { id: 102, name: "Meena Lakshmi", email: "meena.l@example.com", departmentId: 2, cgpa: 9.2 },
-  { id: 103, name: "Rahul Sharma", email: "rahul.s@example.com", departmentId: 3, cgpa: 7.4 },
-  { id: 104, name: "Priya Nair", email: "priya.nair@example.com", departmentId: 5, cgpa: 8.1 },
-  { id: 105, name: "Karthik Raj", email: "karthik.raj@example.com", departmentId: 1, cgpa: 6.8 },
-  { id: 106, name: "Divya Menon", email: "divya.m@example.com", departmentId: 4, cgpa: 8.5 },
+  { id: 101, registerNumber: "CS-101", name: "Aarav Kumar", email: "aarav.kumar@example.com", departmentId: 1, cgpa: 8.9 },
+  { id: 102, registerNumber: "EC-102", name: "Meena Lakshmi", email: "meena.l@example.com", departmentId: 2, cgpa: 9.2 },
+  { id: 103, registerNumber: "ME-103", name: "Rahul Sharma", email: "rahul.s@example.com", departmentId: 3, cgpa: 7.4 },
+  { id: 104, registerNumber: "IT-104", name: "Priya Nair", email: "priya.nair@example.com", departmentId: 5, cgpa: 8.1 },
+  { id: 105, registerNumber: "CS-105", name: "Karthik Raj", email: "karthik.raj@example.com", departmentId: 1, cgpa: 6.8 },
+  { id: 106, registerNumber: "CV-106", name: "Divya Menon", email: "divya.m@example.com", departmentId: 4, cgpa: 8.5 },
 ];
 
 export function getDepartmentName(departmentId) {
