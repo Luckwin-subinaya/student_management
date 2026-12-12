@@ -6,7 +6,10 @@ import com.example.demo.dto.attendance.SemesterResponse;
 import com.example.demo.exception.AttendanceException;
 import com.example.demo.model.attendance.Semester;
 import com.example.demo.model.student.Student;
+import com.example.demo.model.student.StudentMonthlyAttendance;
+import com.example.demo.repository.attendance.AttendanceColumns;
 import com.example.demo.repository.attendance.SemesterRepository;
+import com.example.demo.repository.attendance.StudentMonthlyAttendanceRepository;
 import com.example.demo.repository.student.StudentRepository;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -27,18 +30,24 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class AttendanceCsvService {
 
-    private record Row(Student student, BigDecimal percentage) {
+    private record Row(Student student, int working, int present) {
     }
 
     private final SemesterRepository semesters;
     private final StudentRepository students;
     private final SemesterService semesterService;
+    private final AttendanceColumns columns;
+    private final StudentMonthlyAttendanceRepository monthlyAttendance;
 
     public AttendanceCsvService(SemesterRepository semesters,
-                                StudentRepository students, SemesterService semesterService) {
+            StudentRepository students, SemesterService semesterService,
+            AttendanceColumns columns,
+            StudentMonthlyAttendanceRepository monthlyAttendance) {
         this.semesters = semesters;
         this.students = students;
         this.semesterService = semesterService;
+        this.columns = columns;
+        this.monthlyAttendance = monthlyAttendance;
     }
 
     @Transactional
@@ -62,33 +71,62 @@ public class AttendanceCsvService {
         List<Integer> ids = rows.stream().map(r -> r.student().getId()).toList();
 
         // Import policy: the first month fixes the roster; later months must match it.
-        List<Integer> roster = semester.rosterIds();
-        if (!roster.isEmpty() && (ids.size() != roster.size() || !ids.containsAll(roster))) {
+        List<Integer> roster = students.findAllById(semester.rosterIds())
+                .stream().map(Student::getId).toList(); // ignores deleted students
+        boolean first = semester.rosterIds().isEmpty();
+        if (!first && (ids.size() != roster.size() || !ids.containsAll(roster))) {
             throw invalid("CSV must contain exactly the same " + roster.size()
                     + " students as the first upload");
         }
-        for (Row row : rows) {
-            var attendance =
-                    row.student().getAttendanceForSemester(semester.getId());
-            boolean alreadyHasAttendance =
-                    attendance != null && attendance.getPercentage() != null;
-            if (roster.isEmpty() && alreadyHasAttendance) {
-                throw invalid(row.student().getRegisterNumber()
-                        + " already has attendance for semester "
-                        + semester.getSemesterNumber());
-            } else if (!roster.isEmpty() && !alreadyHasAttendance) {
-                throw invalid(row.student().getRegisterNumber()
-                        + " is missing previously uploaded attendance for this semester");
-            }
+
+        int working = rows.get(0).working();
+        if (rows.stream().anyMatch(r -> r.working() != working)) {
+            throw invalid("number_of_days must be the same for every student in a month");
         }
 
-        int previousMonths = semester.months().size();
-        rows.forEach(row -> row.student().recordMonthlyAttendance(
-                semester, row.percentage(), previousMonths));
+        int number = semester.getSemesterNumber();
+        int oldTotal = semester.totalWorkingDays();
+        Map<Integer, BigDecimal> results = new LinkedHashMap<>();
+        Map<Integer, StudentMonthlyAttendance> latestMonthly = new LinkedHashMap<>();
+        for (StudentMonthlyAttendance previous : monthlyAttendance
+                .findBySemester_IdAndStudent_IdInOrderByIdAsc(semesterId, ids)) {
+            latestMonthly.put(previous.getStudentId(), previous);
+        }
+        List<StudentMonthlyAttendance> monthlyRows = new ArrayList<>();
+        for (Row row : rows) {
+            BigDecimal old = columns.get(number, row.student().getId());
+            if (first && old != null) {
+                throw invalid(row.student().getRegisterNumber()
+                        + " already has attendance for semester " + number);
+            }
+            if (!first && old == null) {
+                throw invalid("Missing earlier percentage for " + row.student().getRegisterNumber());
+            }
+            StudentMonthlyAttendance previous = latestMonthly.get(row.student().getId());
+            int previousWorking = previous == null ? oldTotal
+                    : previous.getCumulativeWorkingDays();
+            int previousPresent = previous == null
+                    ? first ? 0 : old.multiply(BigDecimal.valueOf(oldTotal))
+                            .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
+                            .intValueExact()
+                    : previous.getCumulativePresentDays();
+            int cumulativeWorking = previousWorking + working;
+            int cumulativePresent = previousPresent + row.present();
+            BigDecimal percentage = BigDecimal.valueOf(cumulativePresent * 100L)
+                    .divide(BigDecimal.valueOf(cumulativeWorking), 2, RoundingMode.HALF_UP);
+            results.put(row.student().getId(), percentage);
+            monthlyRows.add(new StudentMonthlyAttendance(row.student(), semester, month,
+                    working, row.present(), cumulativeWorking, cumulativePresent, percentage));
+        }
+
+        results.forEach((id, percentage) -> columns.set(number, id, percentage));
+        monthlyAttendance.saveAll(monthlyRows);
+        semester.addWorkingDays(working);
         semester.recordUpload(month, ids);
 
         return new AttendanceUploadResponse(SemesterResponse.from(semester),
-                rows.stream().map(r -> AttendanceSummaryResponse.from(r.student())).toList());
+                rows.stream().map(r -> AttendanceSummaryResponse.from(
+                        r.student(), columns.read(r.student().getId()))).toList());
     }
 
     private String parseMonth(String value) {
@@ -143,13 +181,8 @@ public class AttendanceCsvService {
             } else if (student.getDepartment() == null || !Objects.equals(
                     student.getDepartment().getId(), semester.getDepartment().getId())) {
                 errors.add(at + c[0] + " is not in this department");
-            } else {
-                BigDecimal percentage = BigDecimal.valueOf(present)
-                        .multiply(BigDecimal.valueOf(100))
-                        .divide(BigDecimal.valueOf(working), 8, RoundingMode.HALF_UP);
-                if (rows.put(student.getId(), new Row(student, percentage)) != null) {
-                    errors.add(at + "duplicate row for " + c[0]);
-                }
+            } else if (rows.put(student.getId(), new Row(student, working, present)) != null) {
+                errors.add(at + "duplicate row for " + c[0]);
             }
         }
         if (!errors.isEmpty()) {

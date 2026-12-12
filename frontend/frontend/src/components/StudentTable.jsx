@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { getDepartmentName } from "../data/students.js";
 import { EmptyState, StudentAvatar } from "./UIComponents.jsx";
 
 export default function StudentTable({
@@ -14,20 +13,15 @@ export default function StudentTable({
     return <EmptyState title={emptyTitle} detail={emptyDetail} />;
   }
 
-  const semesterColumns = [...new Set(
-    students.flatMap(student => Object.keys(student.semesterAttendance || {}))
-  )];
-
   return (
     <div className="table-scroll">
       <table className="student-table">
         <thead>
           <tr>
             <th>Student</th>
-            <th>Register Number</th>
+            <th>Register number</th>
             <th>Department</th>
             <th>CGPA</th>
-            {semesterColumns.map(semester => <th key={semester}>{semester}</th>)}
             {showActions && <th className="actions-heading">Actions</th>}
           </tr>
         </thead>
@@ -43,17 +37,13 @@ export default function StudentTable({
                   </span>
                 </div>
               </td>
-              <td data-label="Register Number">{student.registerNumber}</td>
-              <td data-label="Department">{getDepartmentName(student.departmentId)}</td>
-              <td data-label="CGPA"><span className="cgpa-pill">{student.cgpa.toFixed(2)}</span></td>
-              {semesterColumns.map(semester => {
-                const percentage = student.semesterAttendance?.[semester];
-                return (
-                  <td data-label={semester} key={semester}>
-                    {percentage == null ? "-" : `${Number(percentage).toFixed(2)}%`}
-                  </td>
-                );
-              })}
+              <td data-label="Register number">{student.registerNumber || "—"}</td>
+              <td data-label="Department">{student.department || "—"}</td>
+              <td data-label="CGPA">
+                <span className="cgpa-pill">
+                  {Number.isFinite(Number(student.cgpa)) ? Number(student.cgpa).toFixed(2) : "—"}
+                </span>
+              </td>
               {showActions && (
                 <td data-label="Actions" className="table-actions">
                   <button className="small-action" onClick={() => onEdit(student)}>Edit</button>

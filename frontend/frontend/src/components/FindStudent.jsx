@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { DEPARTMENTS } from "../data/students.js";
 import { Field } from "./UIComponents.jsx";
 import StudentTable from "./StudentTable.jsx";
 
@@ -10,6 +9,12 @@ export default function FindStudent({ students }) {
   const [results, setResults] = useState(null);
   const [error, setError] = useState("");
   const searchInputRef = useRef(null);
+  const departments = [...new Map(
+    students.map((student) => [
+      student.departmentId,
+      student.department || `Department ${student.departmentId}`,
+    ])
+  )];
 
   useEffect(() => {
     // Focus the search box when this page first appears.
@@ -17,7 +22,6 @@ export default function FindStudent({ students }) {
   }, []);
 
   function searchStudents(event) {
-    // Keep the search on this page and filter the sample list below.
     event.preventDefault();
     const searchValue = query.trim();
     if (!searchValue) {
@@ -32,14 +36,13 @@ export default function FindStudent({ students }) {
     }
 
     const normalizedQuery = searchValue.toLowerCase();
-    // Search the sample list locally; this page does not call the backend.
     const matchedStudents = students.filter((student) => {
       if (searchType === "exactName") return student.name.toLowerCase() === normalizedQuery;
       if (searchType === "email") return student.email.toLowerCase() === normalizedQuery;
       if (searchType === "id") return student.id === Number(searchValue);
       if (searchType === "nameDepartment") {
         return student.name.toLowerCase() === normalizedQuery
-          && student.departmentId === Number(departmentId);
+          && Number(student.departmentId) === Number(departmentId);
       }
       return student.name.toLowerCase().includes(normalizedQuery);
     });
@@ -96,8 +99,8 @@ export default function FindStudent({ students }) {
             <Field label="Department">
               <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
                 <option value="">Select department</option>
-                {DEPARTMENTS.map((department) => (
-                  <option value={department.id} key={department.id}>{department.name}</option>
+                {departments.map(([id, name]) => (
+                  <option value={id} key={id}>{name}</option>
                 ))}
               </select>
             </Field>

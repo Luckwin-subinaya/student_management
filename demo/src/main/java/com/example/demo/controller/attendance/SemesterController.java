@@ -59,7 +59,7 @@ public class SemesterController {
 
     @PostMapping(value = "/{id}/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public AttendanceUploadResponse upload(@PathVariable Integer id,
-                                           @RequestParam String month, @RequestParam("file") MultipartFile file, Principal p) {
+            @RequestParam String month, @RequestParam("file") MultipartFile file, Principal p) {
         return csv.upload(id, month, file, p.getName());
     }
 }

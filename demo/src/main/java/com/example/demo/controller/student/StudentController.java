@@ -1,6 +1,7 @@
 package com.example.demo.controller.student;
 
 import com.example.demo.dto.student.StudentRequest;
+import com.example.demo.dto.student.StudentCreateRequest;
 import com.example.demo.dto.student.StudentResponse;
 import com.example.demo.mapper.StudentMapper;
 import com.example.demo.model.student.Student;
@@ -43,16 +44,22 @@ public class StudentController {
                 .toList();
     }
 
+    @GetMapping("/me")
+    public StudentResponse getMyStudent(Principal principal) {
+        return mapper.toResponse(service.getOwnStudent(principal.getName()));
+    }
+
     @PostMapping 
     public StudentResponse addStudent(
-            @Valid @RequestBody StudentRequest st, Principal principal) {
+            @Valid @RequestBody StudentCreateRequest st, Principal principal) {
         var savedStudent = service.addStudent(
                 st.name(),
                 st.departmentId(),
                 st.cgpa(),
                 st.email(),
+                principal.getName(),
                 st.registerNumber(),
-                principal.getName()
+                st.password()
         );
         return mapper.toResponse(savedStudent);
     }
@@ -114,8 +121,8 @@ public class StudentController {
                 request.departmentId(),
                 request.cgpa(),
                 request.email(),
-                request.registerNumber(),
-                principal.getName()
+                principal.getName(),
+                request.registerNumber()
         );
         return mapper.toResponse(updatedStudent);
     }

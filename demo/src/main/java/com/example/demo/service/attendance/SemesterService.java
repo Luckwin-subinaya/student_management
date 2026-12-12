@@ -5,31 +5,33 @@ import com.example.demo.exception.AttendanceException;
 import com.example.demo.model.attendance.Semester;
 import com.example.demo.model.auth.AppUser;
 import com.example.demo.model.department.Department;
-import com.example.demo.model.student.Student;
 import com.example.demo.repository.attendance.SemesterRepository;
 import com.example.demo.repository.auth.AppUserRepository;
-import com.example.demo.repository.student.StudentRepository;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
+import com.example.demo.repository.attendance.AttendanceColumns;
+import com.example.demo.repository.department.DepartmentRepository;
+import org.springframework.web.server.ResponseStatusException;
 @Service
 public class SemesterService {
 
     private final SemesterRepository semesters;
     private final AppUserRepository users;
-    private final StudentRepository students;
+    private final AttendanceColumns columns;
+    private final DepartmentRepository departments;
 
     public SemesterService(
             SemesterRepository semesters,
             AppUserRepository users,
-            StudentRepository students) {
+            AttendanceColumns columns,
+            DepartmentRepository departments) {
         this.semesters = semesters;
         this.users = users;
-        this.students = students;
+        this.columns = columns;
+        this.departments = departments;
     }
 
     public Department adminDepartment(String username) {
@@ -47,27 +49,41 @@ public class SemesterService {
         }
     }
 
-    @Transactional
+    // no @Transactional: adding the column is DDL
     public Semester create(SemesterRequest request, String username) {
-        checkOwnDepartment(request.departmentId(), username);
+        Department adminDepartment = adminDepartment(username);
+
+        if (!Objects.equals(adminDepartment.getId(), request.departmentId())) {
+            throw new AccessDeniedException(
+                    "You can only manage your own department");
+        }
+
+        Department department = departments.findById(request.departmentId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Department " + request.departmentId() + " does not exist"));
+
         String[] years = request.academicYear().split("-");
         if (Integer.parseInt(years[1]) != Integer.parseInt(years[0]) + 1) {
             throw new AttendanceException(HttpStatus.BAD_REQUEST,
                     "Academic year must be consecutive, e.g. 2026-2027");
         }
+
         if (semesters.existsByDepartment_IdAndSemesterNumberAndAcademicYear(
-                request.departmentId(), request.semesterNumber(), request.academicYear())) {
+                department.getId(),
+                request.semesterNumber(),
+                request.academicYear())) {
             throw new AttendanceException(HttpStatus.CONFLICT,
                     "This semester already exists for the department and year");
         }
-        Semester semester = semesters.save(new Semester(request.semesterNumber(),
-                adminDepartment(username), request.academicYear(), request.requiredMonths()));
-        List<Student> departmentStudents =
-                students.findByDepartment_Id(request.departmentId());
-        departmentStudents.forEach(student ->
-                student.initializeSemesterAttendance(semester));
-        students.saveAll(departmentStudents);
-        return semester;
+
+        columns.create(request.semesterNumber());
+
+        return semesters.save(new Semester(
+                request.semesterNumber(),
+                department,
+                request.academicYear(),
+                request.requiredMonths()));
     }
 
     public List<Semester> list(String username) {

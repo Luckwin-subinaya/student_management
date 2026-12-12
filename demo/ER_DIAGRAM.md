@@ -46,13 +46,29 @@ erDiagram
         "UNIQUE student_id, semester_id"
     }
 
+    STUDENT_MONTHLY_ATTENDANCE {
+        INTEGER id PK
+        INTEGER student_id FK
+        INTEGER semester_id FK
+        VARCHAR month_name
+        INTEGER working_days
+        INTEGER present_days
+        INTEGER cumulative_working_days
+        INTEGER cumulative_present_days
+        DECIMAL cumulative_percentage
+        "UNIQUE student_id, semester_id, month_name"
+    }
+
     APP_USERS ||--o{ REFRESH_TOKENS : "issues"
     DEPARTMENT ||--o{ STUDENTS : "contains"
     DEPARTMENT ||--o{ SEMESTERS : "configures"
     STUDENTS ||--o{ STUDENT_SEMESTER_ATTENDANCE : "has percentages"
     SEMESTERS ||--o{ STUDENT_SEMESTER_ATTENDANCE : "tracks"
+    STUDENTS ||--o{ STUDENT_MONTHLY_ATTENDANCE : "has monthly totals"
+    SEMESTERS ||--o{ STUDENT_MONTHLY_ATTENDANCE : "tracks cumulative months"
 ```
 
-Attendance percentages are stored per student and configured semester. Monthly
-percentages are averaged as uploads arrive; present-day and working-day totals
-are used only while processing each CSV and are not persisted.
+Semester percentages remain available as summaries. Each new CSV upload also
+stores its monthly present/working-day totals and cumulative percentage for
+student report charts. Older uploads are not backfilled, so only their existing
+semester summary is available.

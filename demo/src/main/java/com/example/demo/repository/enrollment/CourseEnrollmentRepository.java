@@ -12,4 +12,6 @@ public interface CourseEnrollmentRepository
     long countByCourse_IdAndStudent_Department_Id(
             Long courseId,
             Integer departmentId);
+
+    void deleteAllByStudent_Id(Integer studentId);
 }

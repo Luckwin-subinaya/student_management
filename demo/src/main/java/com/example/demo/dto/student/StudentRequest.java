@@ -13,10 +13,6 @@ public record StudentRequest(
         @Size(min = 2, max = 50, message = "Name must be between 2 and 50 characters")
         String name,
 
-        @NotBlank(message = "Register number is required")
-        @Pattern(regexp = "[A-Za-z0-9-]{1,30}",
-                message = "Use letters, digits or hyphen (max 30)")
-        String registerNumber,
 
         @NotNull(message = "Department ID is required")
         @Positive(message = "Department ID must be positive")
@@ -29,6 +25,11 @@ public record StudentRequest(
         @NotNull (message="Email is required")
         @Size(min=2,max=100, message="email is not in correct length")
         @Email(message="Email format is invalid")
-        String email
+        String email,
+
+        @NotBlank(message = "Register number is required")
+        @jakarta.validation.constraints.Pattern(regexp = "[A-Za-z0-9-]{1,30}",
+                message = "Use letters, digits or hyphen (max 30)")
+        String registerNumber
 ) {
 }

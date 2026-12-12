@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 public class JwtTokenService {
 
     private static final String ISSUER = "student-management-api";
-    private static final Duration TOKEN_LIFETIME = Duration.ofSeconds(300);
+    private static final Duration TOKEN_LIFETIME = Duration.ofSeconds(3000);
 
     private final JwtEncoder jwtEncoder;
 

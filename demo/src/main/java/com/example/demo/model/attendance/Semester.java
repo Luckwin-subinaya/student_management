@@ -21,13 +21,16 @@ public class Semester {
     private int semesterNumber;
 
     @ManyToOne(optional = false)
-    @JoinColumn(name = "department_id")
+    @JoinColumn(name = "department_id", nullable = false)
     private Department department;
 
     @Column(name = "academic_year", nullable = false, length = 9)
     private String academicYear;
 
     private int requiredMonths;
+
+    /** Class working days so far (one number per semester, nothing per student). */
+    private Integer totalWorkingDays;
 
     /** Comma separated month names, e.g. JULY,AUGUST */
     @Column(nullable = false, length = 200)
@@ -47,7 +50,7 @@ public class Semester {
     }
 
     public Semester(int semesterNumber, Department department,
-                    String academicYear, int requiredMonths) {
+            String academicYear, int requiredMonths) {
         this.semesterNumber = semesterNumber;
         this.department = department;
         this.academicYear = academicYear;
@@ -56,6 +59,14 @@ public class Semester {
 
     private static List<String> split(String value) {
         return value.isEmpty() ? List.of() : Arrays.asList(value.split(","));
+    }
+
+    public int totalWorkingDays() {
+        return totalWorkingDays == null ? 0 : totalWorkingDays;
+    }
+
+    public void addWorkingDays(int days) {
+        totalWorkingDays = totalWorkingDays() + days;
     }
 
     public List<String> months() { return split(uploadedMonths); }

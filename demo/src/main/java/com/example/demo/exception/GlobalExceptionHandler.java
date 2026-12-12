@@ -9,12 +9,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(AttendanceException.class)
-   public ProblemDetail handleAttendance(AttendanceException exception) {
-                return ProblemDetail.forStatusAndDetail(
-                               exception.getStatus(),
-                                exception.getMessage()
-                               );
-            }
+    public ProblemDetail handleAttendance(AttendanceException exception) {
+        return ProblemDetail.forStatusAndDetail(
+                exception.getStatus(),
+                exception.getMessage()
+        );
+    }
 
     @ExceptionHandler(StudentNotFoundException.class)
     public ProblemDetail handleStudentNotFound(StudentNotFoundException exception) {
