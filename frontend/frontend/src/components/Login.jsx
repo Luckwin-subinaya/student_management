@@ -1,18 +1,18 @@
 
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../api";
 import { Field, PageHeading } from "./UIComponents.jsx";
 
-export default function Login() {
+export default function Login({ onLogin }) {
   const [form, setForm] = useState({ username: "", password: "" });
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
-  function submitLogin(event) {
+  async function submitLogin(event) {
     event.preventDefault();
-    setMessage("");
     setError("");
-
     const username = form.username.trim();
 
     if (!username || !form.password) {
@@ -20,22 +20,25 @@ export default function Login() {
       return;
     }
 
-    // Get registered credentials
-    const savedUsername = sessionStorage.getItem("username");
-    const savedPassword = sessionStorage.getItem("password");
-
-    // Check login credentials
-    if (username === savedUsername && form.password === savedPassword) {
-      setMessage("Login successful!");
+    setLoading(true);
+    try {
+      const result = await apiRequest("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ username, password: form.password }),
+      });
+      const destination = onLogin(result.accessToken);
       setForm({ username: "", password: "" });
-    } else {
-      setError("Invalid username or password.");
+      navigate(destination, { replace: true });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
     <>
-      <PageHeading title="Login" description="Welcome back." />
+      <PageHeading title="Sign in" description="Use your assigned account to continue." />
 
       <section className="account-layout">
         <div className="panel account-card">
@@ -44,6 +47,8 @@ export default function Login() {
 
             <Field label="Username">
               <input
+                autoComplete="username"
+                required
                 value={form.username}
                 onChange={(e) =>
                   setForm({ ...form, username: e.target.value })
@@ -55,6 +60,8 @@ export default function Login() {
             <Field label="Password">
               <input
                 type="password"
+                autoComplete="current-password"
+                required
                 value={form.password}
                 onChange={(e) =>
                   setForm({ ...form, password: e.target.value })
@@ -64,15 +71,11 @@ export default function Login() {
             </Field>
 
             {error && <p className="field-error">{error}</p>}
-            {message && <p className="demo-message">{message}</p>}
 
-            <button className="button button-primary" type="submit">
-              Login
+            <button className="button button-primary" type="submit" disabled={loading}>
+              {loading ? "Signing in…" : "Sign in"}
             </button>
 
-            <p>
-              Need an account? <Link to="/register">Register here</Link>
-            </p>
           </form>
         </div>
       </section>

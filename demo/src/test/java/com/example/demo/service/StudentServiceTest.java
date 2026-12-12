@@ -14,16 +14,20 @@ import com.example.demo.model.auth.AppUser;
 import com.example.demo.model.department.Department;
 import com.example.demo.model.student.Student;
 import com.example.demo.repository.auth.AppUserRepository;
+import com.example.demo.repository.auth.RefreshTokenRepository;
 import com.example.demo.repository.department.DepartmentRepository;
+import com.example.demo.repository.enrollment.CourseEnrollmentRepository;
 import com.example.demo.repository.student.StudentRepository;
 import com.example.demo.service.student.StudentService;
 
 import java.util.Optional;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
 class StudentServiceTest {
@@ -31,6 +35,9 @@ class StudentServiceTest {
     private StudentRepository repository;
     private DepartmentRepository departmentRepository;
     private AppUserRepository appUserRepository;
+    private RefreshTokenRepository refreshTokenRepository;
+    private CourseEnrollmentRepository courseEnrollmentRepository;
+    private PasswordEncoder passwordEncoder;
     private StudentService service;
     private AppUser departmentAdmin;
     private Department assignedDepartment;
@@ -41,8 +48,18 @@ class StudentServiceTest {
         repository = org.mockito.Mockito.mock(StudentRepository.class);
         departmentRepository = org.mockito.Mockito.mock(DepartmentRepository.class);
         appUserRepository = org.mockito.Mockito.mock(AppUserRepository.class);
+        refreshTokenRepository = org.mockito.Mockito.mock(RefreshTokenRepository.class);
+        courseEnrollmentRepository =
+                org.mockito.Mockito.mock(CourseEnrollmentRepository.class);
+        passwordEncoder = org.mockito.Mockito.mock(PasswordEncoder.class);
         service = new StudentService(
-                repository, departmentRepository, appUserRepository);
+                repository,
+                departmentRepository,
+                appUserRepository,
+                refreshTokenRepository,
+                courseEnrollmentRepository,
+                passwordEncoder
+        );
 
         assignedDepartment = org.mockito.Mockito.mock(Department.class);
         when(assignedDepartment.getId()).thenReturn(1);
@@ -63,13 +80,19 @@ class StudentServiceTest {
         when(repository.countByDepartment_Id(1)).thenReturn(49L);
         when(repository.save(any(Student.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        when(passwordEncoder.encode("Strong-password-123"))
+                .thenReturn("encoded-password");
+        when(appUserRepository.save(any(AppUser.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         Student result = service.addStudent(
                 " Aliya",
                 1,
                 8.3,
                 " aliya@example.com ",
-                "dept-admin"
+                "dept-admin",
+                "CSE-001",
+                "Strong-password-123"
         );
 
         ArgumentCaptor<Student> studentCaptor = ArgumentCaptor.forClass(Student.class);
@@ -77,6 +100,13 @@ class StudentServiceTest {
         assertEquals("Aliya", studentCaptor.getValue().getName());
         assertEquals("aliya@example.com", studentCaptor.getValue().getEmail());
         assertEquals(assignedDepartment, result.getDepartment());
+        assertEquals("CSE-001", result.getRegisterNumber());
+
+        ArgumentCaptor<AppUser> accountCaptor = ArgumentCaptor.forClass(AppUser.class);
+        verify(appUserRepository).save(accountCaptor.capture());
+        assertEquals("aliya@example.com", accountCaptor.getValue().getUsername());
+        assertEquals("encoded-password", accountCaptor.getValue().getPasswordHash());
+        assertEquals(result, accountCaptor.getValue().getStudent());
     }
 
     @Test
@@ -86,7 +116,8 @@ class StudentServiceTest {
         assertThrows(
                 StudentAlreadyExistsException.class,
                 () -> service.addStudent(
-                        " Aliya", 1, 8.3, "aliya@example.com", "dept-admin")
+                        " Aliya", 1, 8.3, "aliya@example.com", "dept-admin",
+                        "CSE-001", "Strong-password-123")
         );
 
         verify(repository, never()).save(any(Student.class));
@@ -101,7 +132,8 @@ class StudentServiceTest {
         assertThrows(
                 StudentAlreadyExistsException.class,
                 () -> service.addStudent(
-                        "Aliya", 1, 8.3, " aliya@example.com ", "dept-admin")
+                        "Aliya", 1, 8.3, " aliya@example.com ", "dept-admin",
+                        "CSE-001", "Strong-password-123")
         );
 
         verify(repository, never()).save(any(Student.class));
@@ -117,7 +149,8 @@ class StudentServiceTest {
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
                 () -> service.addStudent(
-                        "Aliya", 1, 8.3, "aliya@example.com", "dept-admin")
+                        "Aliya", 1, 8.3, "aliya@example.com", "dept-admin",
+                        "CSE-001", "Strong-password-123")
         );
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
@@ -129,7 +162,8 @@ class StudentServiceTest {
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.addStudent(
-                        "Aliya", 2, 8.3, "aliya@example.com", "dept-admin")
+                        "Aliya", 2, 8.3, "aliya@example.com", "dept-admin",
+                        "CSE-001", "Strong-password-123")
         );
 
         verifyNoInteractions(repository);
@@ -145,14 +179,34 @@ class StudentServiceTest {
     }
 
     @Test
-    void regularUserRetainsStudentReadAccess() {
+    void regularUserOnlyReadsTheirOwnStudentRecord() {
         AppUser user = org.mockito.Mockito.mock(AppUser.class);
+        Student ownStudent = new Student(
+                7, "Student User", assignedDepartment, 3.8, "student@example.com");
         when(user.getRole()).thenReturn("USER");
+        when(user.getStudent()).thenReturn(ownStudent);
         when(appUserRepository.findByUsername("user")).thenReturn(Optional.of(user));
 
-        service.getAllStudents("user");
+        assertEquals(List.of(ownStudent), service.getAllStudents("user"));
 
-        verify(repository).findAll();
+        verify(repository, never()).findAll();
+    }
+
+    @Test
+    void regularUserCannotReadAnotherStudentRecord() {
+        AppUser user = org.mockito.Mockito.mock(AppUser.class);
+        Student ownStudent = new Student(
+                7, "Student User", assignedDepartment, 3.8, "student@example.com");
+        when(user.getRole()).thenReturn("USER");
+        when(user.getStudent()).thenReturn(ownStudent);
+        when(appUserRepository.findByUsername("user")).thenReturn(Optional.of(user));
+
+        assertThrows(
+                StudentNotFoundException.class,
+                () -> service.getStudentbyID(8, "user")
+        );
+
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -168,6 +222,24 @@ class StudentServiceTest {
     }
 
     @Test
+    void deleteStudentRemovesLinkedRecordsBeforeDeletingStudent() {
+        Student student = new Student(
+                4, "Jordan Lee", assignedDepartment, 3.7, "jordan@example.com");
+        AppUser studentAccount = org.mockito.Mockito.mock(AppUser.class);
+        when(repository.findById(4)).thenReturn(Optional.of(student));
+        when(appUserRepository.findByStudent_Id(4))
+                .thenReturn(Optional.of(studentAccount));
+        when(studentAccount.getId()).thenReturn(42L);
+
+        service.deleteStudent(4, "dept-admin");
+
+        verify(courseEnrollmentRepository).deleteAllByStudent_Id(4);
+        verify(refreshTokenRepository).deleteAllByAppUser_Id(42L);
+        verify(appUserRepository).delete(studentAccount);
+        verify(repository).delete(student);
+    }
+
+    @Test
     void regularUserCannotAddStudents() {
         AppUser user = org.mockito.Mockito.mock(AppUser.class);
         when(user.getRole()).thenReturn("USER");
@@ -176,7 +248,8 @@ class StudentServiceTest {
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.addStudent(
-                        "Aliya", 1, 8.3, "aliya@example.com", "user")
+                        "Aliya", 1, 8.3, "aliya@example.com", "user",
+                        "CSE-001", "Strong-password-123")
         );
 
         verifyNoInteractions(repository);

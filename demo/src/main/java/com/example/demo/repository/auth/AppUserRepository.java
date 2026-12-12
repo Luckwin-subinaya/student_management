@@ -13,5 +13,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     boolean existsByUsername(String username);
 
     boolean existsByStudent_Id(Integer studentId);
+
+    Optional<AppUser> findByStudent_Id(Integer studentId);
+
     List<AppUser> findAllByRole(String role);
 }

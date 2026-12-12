@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { getDepartmentName } from "../data/students.js";
 import { EmptyState, StudentAvatar } from "./UIComponents.jsx";
 
 export default function StudentTable({
@@ -20,6 +19,7 @@ export default function StudentTable({
         <thead>
           <tr>
             <th>Student</th>
+            <th>Register number</th>
             <th>Department</th>
             <th>CGPA</th>
             {showActions && <th className="actions-heading">Actions</th>}
@@ -37,8 +37,13 @@ export default function StudentTable({
                   </span>
                 </div>
               </td>
-              <td data-label="Department">{getDepartmentName(student.departmentId)}</td>
-              <td data-label="CGPA"><span className="cgpa-pill">{student.cgpa.toFixed(2)}</span></td>
+              <td data-label="Register number">{student.registerNumber || "—"}</td>
+              <td data-label="Department">{student.department || "—"}</td>
+              <td data-label="CGPA">
+                <span className="cgpa-pill">
+                  {Number.isFinite(Number(student.cgpa)) ? Number(student.cgpa).toFixed(2) : "—"}
+                </span>
+              </td>
               {showActions && (
                 <td data-label="Actions" className="table-actions">
                   <button className="small-action" onClick={() => onEdit(student)}>Edit</button>

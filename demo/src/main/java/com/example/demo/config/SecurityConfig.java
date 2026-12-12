@@ -47,11 +47,13 @@ public class SecurityConfig {
                         .hasRole("SUPERADMIN")
                         .requestMatchers("/admin/departments/**")
                         .hasRole("SUPERADMIN")
+                        .requestMatchers(HttpMethod.GET, "/students/me")
+                        .hasRole("USER")
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/students",
                                 "/students/**"
-                        ).hasAnyRole("USER", "DEPARTMENT_ADMIN")
+                        ).hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/students",
@@ -74,6 +76,12 @@ public class SecurityConfig {
                         ).hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers("/students/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/department/me")
+                        .hasRole("DEPARTMENT_ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/announcements")
+                        .hasAnyRole("USER", "DEPARTMENT_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/announcements")
+                        .hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers("/api/semesters", "/api/semesters/**")
                         .hasRole("DEPARTMENT_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/attendance/**")

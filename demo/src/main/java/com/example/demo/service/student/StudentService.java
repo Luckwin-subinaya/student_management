@@ -1,19 +1,25 @@
 package com.example.demo.service.student;
 
 import com.example.demo.exception.DepartmentNotFoundException;
+import com.example.demo.exception.PasswordTooLongException;
 import com.example.demo.exception.StudentAlreadyExistsException;
 import com.example.demo.exception.StudentNotFoundException;
+import com.example.demo.exception.UsernameAlreadyExistsException;
 import com.example.demo.model.auth.AppUser;
 import com.example.demo.model.department.Department;
 import com.example.demo.model.student.Student;
 import com.example.demo.repository.auth.AppUserRepository;
+import com.example.demo.repository.auth.RefreshTokenRepository;
 import com.example.demo.repository.department.DepartmentRepository;
+import com.example.demo.repository.enrollment.CourseEnrollmentRepository;
 import com.example.demo.repository.student.StudentRepository;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -28,24 +34,42 @@ public class StudentService {
     private final StudentRepository repository;
     private final DepartmentRepository departmentRepository;
     private final AppUserRepository appUserRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final CourseEnrollmentRepository courseEnrollmentRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public StudentService(
             StudentRepository repository,
             DepartmentRepository departmentRepository,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            CourseEnrollmentRepository courseEnrollmentRepository,
+            PasswordEncoder passwordEncoder) {
         this.repository = repository;
         this.departmentRepository = departmentRepository;
         this.appUserRepository = appUserRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.courseEnrollmentRepository = courseEnrollmentRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public List<Student> getAllStudents(String username) {
         AppUser actor = findActor(username);
         if (USER_ROLE.equals(actor.getRole())) {
-            return repository.findAll();
+            return List.of(requireLinkedStudent(actor));
         }
 
         Department department = requireDepartmentAdmin(actor);
         return repository.findByDepartment_Id(department.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public Student getOwnStudent(String username) {
+        AppUser actor = findActor(username);
+        if (!USER_ROLE.equals(actor.getRole())) {
+            throw new AccessDeniedException("A student account is required");
+        }
+        return requireLinkedStudent(actor);
     }
 
     public Student getStudentbyID(int id, String username) {
@@ -127,8 +151,10 @@ public class StudentService {
             Integer departmentId,
             Double cgpa,
             String email,
-            String username) {
-        AppUser actor = findActor(username);
+            String actorUsername,
+            String registerNumber,
+            String rawPassword) {
+        AppUser actor = findActor(actorUsername);
         Department assignedDepartment = requireDepartmentAdmin(actor);
         if (!Objects.equals(departmentId, assignedDepartment.getId())) {
             throw new AccessDeniedException(
@@ -137,6 +163,7 @@ public class StudentService {
 
         String normalizedName = name.trim();
         String normalizedEmail = email.trim();
+        String normalizedUsername = normalizedEmail.toLowerCase(Locale.ROOT);
 
         if (repository.existsByNameIgnoreCase(normalizedName)) {
             throw new StudentAlreadyExistsException(
@@ -148,6 +175,35 @@ public class StudentService {
                     "A student with this email already exists");
         }
 
+        if (appUserRepository.existsByUsername(normalizedUsername)) {
+            throw new UsernameAlreadyExistsException(
+                    "An account already exists with this email");
+        }
+
+        if (rawPassword == null
+                || rawPassword.isBlank()
+                || rawPassword.length() < 12
+                || rawPassword.length() > 64) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password must be 12 to 64 characters");
+        }
+
+        int passwordByteLength = rawPassword.getBytes(
+                java.nio.charset.StandardCharsets.UTF_8).length;
+        if (passwordByteLength > 72) {
+            throw new PasswordTooLongException(
+                    "Password must not exceed 72 UTF-8 bytes");
+        }
+
+        String normalizedRegisterNumber =
+                registerNumber.trim().toUpperCase(Locale.ROOT);
+        repository.findByRegisterNumberIgnoreCase(normalizedRegisterNumber)
+                .ifPresent(existing -> {
+                    throw new StudentAlreadyExistsException(
+                            "This register number is already used");
+                });
+
         Department lockedDepartment = departmentRepository
                 .findByIdForUpdate(assignedDepartment.getId())
                 .orElseThrow(() -> new DepartmentNotFoundException(
@@ -156,8 +212,23 @@ public class StudentService {
         ensureDepartmentHasCapacity(lockedDepartment.getId());
 
         Student student = new Student(
-                null, normalizedName, lockedDepartment, cgpa, normalizedEmail);
-        return repository.save(student);
+                null,
+                normalizedName,
+                lockedDepartment,
+                cgpa,
+                normalizedEmail
+        );
+        student.setRegisterNumber(normalizedRegisterNumber);
+        Student savedStudent = repository.save(student);
+
+        AppUser studentAccount = new AppUser(
+                normalizedUsername,
+                passwordEncoder.encode(rawPassword)
+        );
+        studentAccount.setStudent(savedStudent);
+        appUserRepository.save(studentAccount);
+
+        return savedStudent;
     }
 
     @Transactional
@@ -193,13 +264,6 @@ public class StudentService {
     }
 
     @Transactional
-    public Student addStudent(String name, Integer departmentId, Double cgpa,
-            String email, String username, String registerNumber) {
-        Student saved = addStudent(name, departmentId, cgpa, email, username);
-        return setRegisterNumber(saved.getId(), registerNumber, username);
-    }
-
-    @Transactional
     public Student updateStudent(int id, String name, Integer departmentId, Double cgpa,
             String email, String username, String registerNumber) {
         updateStudent(id, name, departmentId, cgpa, email, username);
@@ -229,6 +293,12 @@ public class StudentService {
         AppUser actor = findActor(username);
         requireDepartmentAdmin(actor);
         Student student = findStudentForActor(id, actor);
+
+        courseEnrollmentRepository.deleteAllByStudent_Id(student.getId());
+        appUserRepository.findByStudent_Id(student.getId()).ifPresent(studentAccount -> {
+            refreshTokenRepository.deleteAllByAppUser_Id(studentAccount.getId());
+            appUserRepository.delete(studentAccount);
+        });
         repository.delete(student);
     }
 
@@ -254,9 +324,12 @@ public class StudentService {
 
     private Student findStudentForActor(int id, AppUser actor) {
         if (USER_ROLE.equals(actor.getRole())) {
-            return repository.findById(id).orElseThrow(
-                    () -> new StudentNotFoundException(
-                            "Student not found with id " + id));
+            Student ownStudent = requireLinkedStudent(actor);
+            if (!Objects.equals(ownStudent.getId(), id)) {
+                throw new StudentNotFoundException(
+                        "Student not found with id " + id);
+            }
+            return ownStudent;
         }
 
         Department department = requireDepartmentAdmin(actor);
@@ -271,6 +344,15 @@ public class StudentService {
                     "Student not found with id " + id);
         }
 
+        return student;
+    }
+
+    private Student requireLinkedStudent(AppUser actor) {
+        Student student = actor.getStudent();
+        if (student == null || student.getDepartment() == null) {
+            throw new AccessDeniedException(
+                    "Account is not linked to a student department");
+        }
         return student;
     }
 

@@ -1,51 +1,86 @@
 
 import { useState } from "react";
-import { DEPARTMENTS } from "../data/students";
+import { apiRequest } from "../api";
 import { Field, Modal, PageHeading } from "./UIComponents";
 import StudentTable from "./StudentTable";
 
-export default function StudentManagement({ students, setStudents, setNotice }) {
+export default function StudentManagement({
+  students,
+  canManage,
+  refreshStudents,
+  setNotice,
+  departmentId,
+}) {
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("");
   const [selected, setSelected] = useState(undefined);
   const [deleted, setDeleted] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const filtered = students.filter(s =>
     (s.name.toLowerCase().includes(search.toLowerCase()) ||
       s.email.toLowerCase().includes(search.toLowerCase())) &&
-    (!department || s.departmentId === Number(department))
+    (!department || Number(s.departmentId) === Number(department))
   );
+  const departments = [...new Map(
+    students.map((student) => [
+      student.departmentId,
+      student.department || `Department ${student.departmentId}`,
+    ])
+  )];
 
-  function save(data) {
-    if (selected) {
-      setStudents(students.map(s =>
-        s.id === selected.id ? { ...s, ...data } : s
-      ));
-      setNotice("Student updated successfully!");
-    } else {
-      setStudents([...students, {
-        id: Math.max(0, ...students.map(s => s.id)) + 1,
-        ...data
-      }]);
-      setNotice("Student added successfully!");
+  async function save(data) {
+    setSaving(true);
+    setError("");
+    try {
+      await apiRequest(
+        selected ? `/students/id/${selected.id}` : "/students",
+        {
+          method: selected ? "PUT" : "POST",
+          body: JSON.stringify(data),
+        }
+      );
+      if (await refreshStudents()) {
+        setNotice(selected ? "Student updated successfully." : "Student added successfully.");
+        setSelected(undefined);
+      }
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSaving(false);
     }
-    setSelected(undefined);
   }
 
-  function remove() {
-    setStudents(students.filter(s => s.id !== deleted.id));
-    setNotice("Student deleted successfully!");
-    setDeleted(null);
+  async function remove() {
+    setError("");
+    try {
+      await apiRequest(`/students/id/${deleted.id}`, { method: "DELETE" });
+      if (await refreshStudents()) {
+        setNotice("Student deleted successfully.");
+        setDeleted(null);
+      }
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   }
 
   return (
     <>
-      <PageHeading title="Students" action={
-        <button className="button button-primary"
-          onClick={() => setSelected(null)}>
-          + Add Student
-        </button>
-      } />
+      <PageHeading
+        title="Students"
+        description={canManage
+          ? "View and manage your student records."
+          : "View student records."}
+        action={canManage && (
+          <button className="button button-primary" onClick={() => {
+            setError("");
+            setSelected(null);
+          }}>
+            + Add Student
+          </button>
+        )}
+      />
 
       <div className="student-controls">
         <input className="student-search"
@@ -58,28 +93,43 @@ export default function StudentManagement({ students, setStudents, setNotice }) 
           value={department}
           onChange={e => setDepartment(e.target.value)}>
           <option value="">All Departments</option>
-          {DEPARTMENTS.map(d =>
-            <option key={d.id} value={d.id}>{d.name}</option>
+          {departments.map(([id, name]) =>
+            <option key={id} value={id}>{name}</option>
           )}
         </select>
       </div>
 
       <StudentTable
         students={filtered}
-        onEdit={setSelected}
-        onDelete={setDeleted}
+        onEdit={(student) => {
+          setError("");
+          setSelected(student);
+        }}
+        onDelete={(student) => {
+          setError("");
+          setDeleted(student);
+        }}
+        showActions={canManage}
         emptyTitle="No students found"
-        emptyDetail="Try another search."
+        emptyDetail="No matching records were returned by the server."
       />
 
       {selected !== undefined && (
-        <StudentForm student={selected} onSave={save}
-          onClose={() => setSelected(undefined)} />
+        <StudentForm
+          student={selected}
+          departments={departments}
+          departmentId={departmentId}
+          error={error}
+          saving={saving}
+          onSave={save}
+          onClose={() => setSelected(undefined)}
+        />
       )}
 
       {deleted && (
         <Modal onClose={() => setDeleted(null)}>
           <h2>Delete {deleted.name}?</h2>
+          {error && <p className="field-error" role="alert">{error}</p>}
           <div className="modal-actions">
             <button className="button button-danger" onClick={remove}>
               Yes, Delete
@@ -95,12 +145,24 @@ export default function StudentManagement({ students, setStudents, setNotice }) 
   );
 }
 
-function StudentForm({ student, onSave, onClose }) {
+function StudentForm({
+  student,
+  departments,
+  departmentId,
+  error,
+  saving,
+  onSave,
+  onClose,
+}) {
   const [form, setForm] = useState({
     name: student?.name || "",
     email: student?.email || "",
-    departmentId: student ? String(student.departmentId) : "",
-    cgpa: student ? String(student.cgpa) : ""
+    departmentId: student
+      ? String(student.departmentId)
+      : departmentId != null ? String(departmentId) : "",
+    cgpa: student ? String(student.cgpa) : "",
+    registerNumber: student?.registerNumber || "",
+    password: "",
   });
 
   function update(e) {
@@ -109,21 +171,25 @@ function StudentForm({ student, onSave, onClose }) {
 
   function submit(e) {
     e.preventDefault();
-
     if (!form.name.trim() || !form.email.trim() ||
-        !form.departmentId || form.cgpa === "" ||
+        !form.departmentId || form.cgpa === "" || !form.registerNumber.trim() ||
         !Number.isFinite(Number(form.cgpa)) ||
-        Number(form.cgpa) < 0) {
-      alert("Please enter valid student details.");
+        Number(form.cgpa) < 0 ||
+        !/^[A-Za-z0-9-]{1,30}$/.test(form.registerNumber.trim()) ||
+        (!student && (form.password.length < 12 || form.password.length > 64))) {
+      return;
+    }
+    if (Number(form.departmentId) < 1 || !Number.isInteger(Number(form.departmentId))) {
       return;
     }
 
     onSave({
-      ...form,
       name: form.name.trim(),
       email: form.email.trim(),
       departmentId: Number(form.departmentId),
-      cgpa: Number(form.cgpa)
+      cgpa: Number(form.cgpa),
+      registerNumber: form.registerNumber.trim(),
+      ...(!student && { password: form.password }),
     });
   }
 
@@ -134,32 +200,56 @@ function StudentForm({ student, onSave, onClose }) {
       <form className="student-form" onSubmit={submit}>
         <Field label="Name">
           <input name="name" placeholder="Enter name"
+            minLength="2" maxLength="50" required
             value={form.name} onChange={update} />
         </Field>
 
         <Field label="Email">
           <input name="email" type="email" placeholder="Enter email"
+            maxLength="100" required
             value={form.email} onChange={update} />
         </Field>
 
-        <Field label="Department">
-          <select name="departmentId" value={form.departmentId}
-            onChange={update}>
-            <option value="">Select Department</option>
-            {DEPARTMENTS.map(d =>
-              <option key={d.id} value={d.id}>{d.name}</option>
-            )}
-          </select>
+        <Field label="Department ID">
+          <input name="departmentId" type="number" min="1" step="1"
+            required readOnly={departmentId != null}
+            value={form.departmentId} onChange={update} />
+          {departmentId == null && departments.length > 0 && (
+            <small>Available: {departments.map(([id, name]) => `${name} (${id})`).join(", ")}</small>
+          )}
         </Field>
 
         <Field label="CGPA">
-          <input name="cgpa" type="number" step="0.01"
+          <input name="cgpa" type="number" min="0" step="0.01" required
             value={form.cgpa} onChange={update} />
         </Field>
 
+        <Field label="Register number">
+          <input name="registerNumber" placeholder="e.g. STU-1001"
+            maxLength="30" pattern="[A-Za-z0-9-]+" required
+            value={form.registerNumber} onChange={update} />
+        </Field>
+
+        {!student && (
+          <Field label="Student login password">
+            <input
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              minLength="12"
+              maxLength="64"
+              required
+              value={form.password}
+              onChange={update}
+            />
+            <small>The student will use their email and this password to sign in.</small>
+          </Field>
+        )}
+
+        {error && <p className="field-error form-error" role="alert">{error}</p>}
         <div className="modal-actions">
-          <button className="button button-primary" type="submit">
-            Save Student
+          <button className="button button-primary" type="submit" disabled={saving}>
+            {saving ? "Saving…" : "Save Student"}
           </button>
           <button className="button button-secondary"
             type="button" onClick={onClose}>

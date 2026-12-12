@@ -8,8 +8,8 @@
   --ink: #20233a;
   --muted: #85899d;
   --line: #e9eaf1;
-  --purple: #6254d9;
-  --purple-dark: #4d41bb;
+  --purple: #3b3384;
+  --purple-dark: #3b3390;
   --pale-purple: #f0efff;
   --surface: #ffffff;
   --green: #2f9b70;
@@ -25,7 +25,6 @@ input,
 select {
   font: inherit;
 }
-your existing design structure and improve the colours, font sizes, and buttons.
 button,
 a,
 select {
@@ -1786,4 +1785,318 @@ select:focus-visible {
   border-radius: 12px;
   background: white;
   box-shadow: 0 5px 15px rgba(50, 45, 100, 0.07);
+}
+
+.account-layout {
+  display: block;
+  max-width: 500px;
+}
+
+button.nav-link {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+button.nav-link:hover {
+  background: var(--pale-purple);
+  color: var(--purple);
+}
+
+.page-state {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 22px;
+  color: var(--muted);
+}
+
+.page-state h2,
+.page-state p {
+  margin: 0;
+}
+
+.semester-card {
+  display: grid;
+  min-width: 205px;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  text-align: left;
+}
+
+.semester-card strong {
+  color: var(--ink);
+}
+
+.semester-card.selected,
+.semester-card:hover {
+  border-color: var(--purple);
+  background: var(--pale-purple);
+}
+
+.table-scroll.panel {
+  margin-top: 20px;
+}
+
+@media (max-width: 600px) {
+  .student-controls {
+    flex-wrap: wrap;
+  }
+
+  .semester-card {
+    width: 100%;
+  }
+}
+
+.course-list {
+  display: grid;
+  gap: 16px;
+}
+
+.course-card {
+  display: grid;
+  gap: 20px;
+  padding: 22px;
+}
+
+.course-code {
+  color: var(--purple);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.6px;
+}
+
+.course-heading h2 {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font-size: 19px;
+}
+
+.course-details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.course-details p {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.course-details strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.course-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.course-action .button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 700px) {
+  .course-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.attendance-csv-help,
+.attendance-csv-example {
+  margin: 0;
+  color: #777b90;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.attendance-csv-help {
+  padding: 12px;
+  border: 1px solid #e8e6fa;
+  border-radius: 8px;
+  background: #fbfaff;
+}
+
+.superadmin-forms,
+.superadmin-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.setup-step {
+  color: var(--purple);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1px;
+}
+
+.superadmin-forms h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+}
+
+.superadmin-lists .results-panel {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.dashboard-panel,
+.dashboard-stats {
+  margin-bottom: 18px;
+}
+
+.dashboard-details {
+  padding: 0 20px 10px;
+}
+
+.dashboard-form {
+  padding: 0 20px 20px;
+}
+
+.student-form textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 11px 12px;
+  border: 1px solid #e3e4ed;
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.student-form textarea:focus {
+  border-color: #8a80e5;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(98, 84, 217, 0.09);
+}
+
+.announcement-list {
+  display: grid;
+}
+
+.announcement-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+  border-top: 1px solid #f0f0f4;
+}
+
+.announcement-card p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.announcement-card small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.dashboard-quick-links {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+@media (max-width: 800px) {
+  .superadmin-forms,
+  .superadmin-lists {
+    grid-template-columns: 1fr;
+  }
+}
+
+.course-admin-form {
+  max-width: 850px;
+}
+
+.course-admin-form h2,
+.course-allocation-heading h3 {
+  margin: 0;
+  color: var(--ink);
+}
+
+.course-admin-help,
+.course-allocation-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.course-admin-fields {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 0.7fr;
+  gap: 12px;
+}
+
+.course-allocation-heading,
+.course-admin-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.course-allocation-heading h3 {
+  font-size: 14px;
+}
+
+.allocation-total {
+  color: var(--red);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.allocation-total.valid {
+  color: var(--green);
+}
+
+.course-allocation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.allocation-remove {
+  margin-bottom: 1px;
+}
+
+@media (max-width: 700px) {
+  .course-admin-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .course-allocation-row {
+    grid-template-columns: minmax(0, 1fr) 100px;
+  }
+
+  .allocation-remove {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .course-admin-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
