@@ -12,7 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.ManyToOne;
+//import jakarta.persistence.ManyToOne;
 @Entity
 @Table(name = "app_users")
 public class AppUser {
@@ -36,6 +36,9 @@ public class AppUser {
     @ManyToOne
     @JoinColumn(name = "department_id")
     private Department department;
+
+    @Column(length = 100)
+    private String email;
 
     protected AppUser() {
     }
@@ -86,5 +89,13 @@ public class AppUser {
 
     public void setDepartment(Department department) {
         this.department = department;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 }

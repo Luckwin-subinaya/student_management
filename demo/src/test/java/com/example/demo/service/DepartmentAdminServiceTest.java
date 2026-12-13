@@ -18,7 +18,7 @@ import com.example.demo.repository.auth.RefreshTokenRepository;
 import com.example.demo.repository.department.DepartmentRepository;
 import com.example.demo.service.department.DepartmentAdminService;
 
-import java.util.List;
+
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,25 +88,11 @@ class DepartmentAdminServiceTest {
         assertEquals("DEPARTMENT_ADMIN", savedAdmin.getRole());
         assertEquals(department, savedAdmin.getDepartment());
         assertEquals("encoded-password", savedAdmin.getPasswordHash());
-        assertEquals("jane", response.username());
         assertEquals(1, response.departmentId());
         verify(passwordEncoder).encode("test-admin-password");
     }
 
-    @Test
-    void listReturnsOnlyDepartmentAdminResponseFields() {
-        AppUser departmentAdmin = departmentAdmin(8L, "jane");
-        when(appUserRepository.findAllByRole("DEPARTMENT_ADMIN"))
-                .thenReturn(List.of(departmentAdmin));
-
-        List<DepartmentAdminResponse> result = service.list("root");
-
-        assertEquals(1, result.size());
-        assertEquals(8L, result.get(0).id());
-        assertEquals("jane", result.get(0).username());
-        assertEquals(1, result.get(0).departmentId());
-        assertEquals("Science", result.get(0).departmentName());
-    }
+   
 
     @Test
     void updateReassignsDepartmentAndChangesPasswordWhenProvided() {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import { Field, PageHeading } from "./UIComponents.jsx";
 
@@ -11,17 +11,42 @@ const EMPTY_COURSE = {
 
 export default function AdminCourseManagement() {
   const [departments, setDepartments] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [course, setCourse] = useState(EMPTY_COURSE);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [courseSearch, setCourseSearch] = useState("");
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [departmentResults, courseResults] = await Promise.all([
+        apiRequest("/admin/departments"),
+        apiRequest("/admin/courses"),
+      ]);
+      setDepartments(departmentResults);
+      setCourses(courseResults);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
-    apiRequest("/admin/departments")
-      .then((result) => {
-        if (active) setDepartments(result);
+    Promise.all([
+      apiRequest("/admin/departments"),
+      apiRequest("/admin/courses"),
+    ])
+      .then(([departmentResults, courseResults]) => {
+        if (active) {
+          setDepartments(departmentResults);
+          setCourses(courseResults);
+        }
       })
       .catch((requestError) => {
         if (active) setError(requestError.message);
@@ -117,6 +142,7 @@ export default function AdminCourseManagement() {
         }),
       });
       setNotice(`Course ${course.code.trim().toUpperCase()} created.`);
+      await refresh();
       setCourse({
         ...EMPTY_COURSE,
         allocations: [{
@@ -135,22 +161,65 @@ export default function AdminCourseManagement() {
     (total, allocation) => total + (Number(allocation.percentage) || 0),
     0
   );
+  const coursesByDepartment = new Map(
+    departments.map((department) => [department.id, []])
+  );
+  courses.forEach((item) => {
+    if (!coursesByDepartment.has(item.departmentId)) {
+      coursesByDepartment.set(item.departmentId, []);
+    }
+    coursesByDepartment.get(item.departmentId).push(item);
+  });
+  const normalizedSearch = courseSearch.trim().toLowerCase();
+  const visibleDepartments = departments
+    .map((department) => ({
+      ...department,
+      courses: (coursesByDepartment.get(department.id) || []).filter((item) =>
+        `${item.courseCode} ${item.courseName}`.toLowerCase().includes(normalizedSearch)
+      ),
+    }))
+    .filter((department) => !normalizedSearch || department.courses.length > 0);
+  const uniqueCourseCount = new Set(courses.map((item) => item.courseId)).size;
+  const allocatedSeats = courses.reduce(
+    (total, item) => total + item.departmentSeatLimit,
+    0
+  );
+  const enrolledSeats = courses.reduce(
+    (total, item) => total + item.departmentEnrolled,
+    0
+  );
 
   return (
     <>
       <PageHeading
         title="Course management"
         description="Create courses and divide their seats between departments."
+        action={
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+          >
+            {loading ? "Loading…" : "Refresh"}
+          </button>
+        }
       />
 
       {notice && <p className="demo-message" role="status">{notice}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
 
       <form className="student-form panel account-card course-admin-form" onSubmit={createCourse}>
-        <h2>Create a course</h2>
-        <p className="course-admin-help">
-          Students can enroll in the course only when seats are allocated to their department.
-        </p>
+        <div className="course-admin-title">
+          <span className="course-admin-icon" aria-hidden="true">+</span>
+          <div>
+            <span className="course-section-kicker">COURSE SETUP</span>
+            <h2>Create a course</h2>
+            <p className="course-admin-help">
+              Set the course details, then divide its seats across departments.
+            </p>
+          </div>
+        </div>
 
         <div className="course-admin-fields">
           <Field label="Course code">
@@ -263,6 +332,140 @@ export default function AdminCourseManagement() {
           </p>
         )}
       </form>
+
+      <section className="course-overview">
+        <div className="course-overview-heading">
+          <div>
+            <span className="course-section-kicker">ACADEMIC CATALOG</span>
+            <h2>Courses by department</h2>
+            <p>Review seat allocation and enrollment across your departments.</p>
+          </div>
+          <label className="course-search">
+            <span aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              value={courseSearch}
+              onChange={(event) => setCourseSearch(event.target.value)}
+              placeholder="Search courses"
+              aria-label="Search courses by name or code"
+            />
+          </label>
+        </div>
+        <div className="course-summary-grid">
+          <div className="course-summary-card">
+            <span className="course-summary-icon course-summary-icon-purple" aria-hidden="true">▤</span>
+            <div><small>Courses</small><strong>{uniqueCourseCount}</strong></div>
+          </div>
+          <div className="course-summary-card">
+            <span className="course-summary-icon course-summary-icon-blue" aria-hidden="true">⌂</span>
+            <div><small>Departments</small><strong>{departments.length}</strong></div>
+          </div>
+          <div className="course-summary-card">
+            <span className="course-summary-icon course-summary-icon-green" aria-hidden="true">◫</span>
+            <div><small>Allocated seats</small><strong>{allocatedSeats}</strong></div>
+          </div>
+          <div className="course-summary-card">
+            <span className="course-summary-icon course-summary-icon-amber" aria-hidden="true">✓</span>
+            <div><small>Seats enrolled</small><strong>{enrolledSeats}</strong></div>
+          </div>
+        </div>
+        {loading ? (
+          <div className="course-empty-state">
+            <span className="course-loading-mark" aria-hidden="true" />
+            <strong>Loading course overview</strong>
+            <p>Fetching course allocations and department details.</p>
+          </div>
+        ) : departments.length === 0 ? (
+          <div className="course-empty-state">
+            <span className="course-empty-icon" aria-hidden="true">⌂</span>
+            <strong>No departments yet</strong>
+            <p>Create a department before allocating courses.</p>
+          </div>
+        ) : visibleDepartments.length === 0 ? (
+          <div className="course-empty-state">
+            <span className="course-empty-icon" aria-hidden="true">⌕</span>
+            <strong>No matching courses</strong>
+            <p>Try another course name or course code.</p>
+          </div>
+        ) : (
+          <div className="department-course-list">
+            {visibleDepartments.map((department) => {
+              const departmentCourses = department.courses;
+              return (
+                <section className="department-course-card" key={department.id}>
+                  <header className="department-course-header">
+                    <span className="department-course-mark" aria-hidden="true">
+                      {department.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <div className="department-course-heading">
+                      <h3>{department.name}</h3>
+                      <p>{departmentCourses.length} {departmentCourses.length === 1 ? "course" : "courses"}</p>
+                    </div>
+                    <span className="department-course-count">
+                      {departmentCourses.length} allocated
+                    </span>
+                  </header>
+                  {departmentCourses.length ? (
+                    <div className="department-course-items">
+                      {departmentCourses.map((item) => {
+                        const seatsUsedPercent = item.departmentSeatLimit
+                          ? Math.min(100, Math.round(
+                              item.departmentEnrolled / item.departmentSeatLimit * 100
+                            ))
+                          : 0;
+                        return (
+                          <article className="department-course-item" key={`${department.id}-${item.courseId}`}>
+                            <div className="department-course-identity">
+                              <span className="course-code-badge">{item.courseCode}</span>
+                              <div>
+                                <h4>{item.courseName}</h4>
+                                <p>{item.totalSeats} total course seats</p>
+                              </div>
+                            </div>
+                            <div className="course-allocation-stat">
+                              <div className="course-stat-label">
+                                <span>Department allocation</span>
+                                <strong>{item.allocationPercent}%</strong>
+                              </div>
+                              <div className="course-allocation-track" aria-hidden="true">
+                                <span style={{ width: `${item.allocationPercent}%` }} />
+                              </div>
+                              <small>{item.departmentSeatLimit} seats reserved</small>
+                            </div>
+                            <div className="course-enrollment-stat">
+                              <div className="course-stat-label">
+                                <span>Enrolled</span>
+                                <strong>{item.departmentEnrolled} / {item.departmentSeatLimit}</strong>
+                              </div>
+                              <div
+                                className="course-enrollment-track"
+                                role="progressbar"
+                                aria-label={`${item.courseName} seats enrolled in ${department.name}`}
+                                aria-valuemin="0"
+                                aria-valuemax={item.departmentSeatLimit}
+                                aria-valuenow={Math.min(item.departmentEnrolled, item.departmentSeatLimit)}
+                              >
+                                <span style={{ width: `${seatsUsedPercent}%` }} />
+                              </div>
+                              <small>{Math.max(0, item.departmentSeatLimit - item.departmentEnrolled)} seats available</small>
+                            </div>
+                            <span className={`course-status ${item.active ? "is-active" : "is-inactive"}`}>
+                              <span aria-hidden="true" />
+                              {item.active ? "Active" : "Inactive"}
+                            </span>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="department-course-empty">No courses allocated to this department.</p>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </>
   );
 }

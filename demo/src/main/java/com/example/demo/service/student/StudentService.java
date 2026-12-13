@@ -225,6 +225,7 @@ public class StudentService {
                 normalizedUsername,
                 passwordEncoder.encode(rawPassword)
         );
+        studentAccount.setEmail(normalizedEmail);
         studentAccount.setStudent(savedStudent);
         appUserRepository.save(studentAccount);
 

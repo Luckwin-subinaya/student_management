@@ -49,15 +49,20 @@ public class DepartmentAdminService {
             CreateDepartmentAdminRequest request, String actorUsername) {
         requireSuperadmin(actorUsername);
 
-        String username = request.username().trim().toLowerCase(Locale.ROOT);
-        if (appUserRepository.existsByUsername(username)) {
-            throw new UsernameAlreadyExistsException("Username is already taken");
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+
+        if (appUserRepository.existsByUsername(email)) {
+            throw new UsernameAlreadyExistsException("Email is already in use");
         }
         validatePassword(request.password());
 
         Department department = findDepartment(request.departmentId());
+
         AppUser departmentAdmin = new AppUser(
-                username, passwordEncoder.encode(request.password()));
+                email,
+                passwordEncoder.encode(request.password())
+        );
+        departmentAdmin.setEmail(email);
         departmentAdmin.setRole(DEPARTMENT_ADMIN_ROLE);
         departmentAdmin.setDepartment(department);
 

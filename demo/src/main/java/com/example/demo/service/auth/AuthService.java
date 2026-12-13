@@ -42,20 +42,20 @@ public class AuthService {
     }
 
     @Transactional
-    public void register(String username, String rawPassword) {
-        String normalizedUsername =
-                username.trim().toLowerCase(Locale.ROOT);
+    public void register(String email, String rawPassword) {
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
 
-        if (appUserRepository.existsByUsername(normalizedUsername)) {
-            throw new UsernameAlreadyExistsException(
-                    "Username is already taken");
+        if (appUserRepository.existsByUsername(normalizedEmail)) {
+            throw new UsernameAlreadyExistsException("Email is already in use");
         }
 
         ensureBcryptPasswordLength(rawPassword);
 
-        String encodedPassword = passwordEncoder.encode(rawPassword);
-        AppUser appUser =
-                new AppUser(normalizedUsername, encodedPassword);
+        AppUser appUser = new AppUser(
+                normalizedEmail,
+                passwordEncoder.encode(rawPassword)
+        );
+        appUser.setEmail(normalizedEmail);
 
         if (!"USER".equals(appUser.getRole())) {
             throw new IllegalStateException(
