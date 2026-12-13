@@ -1,9 +1,9 @@
 package com.example.demo.model.attendance;
 
 import com.example.demo.model.department.Department;
+import com.example.demo.model.student.Student;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.List;
 
 @Entity
@@ -32,13 +32,13 @@ public class Semester {
     /** Class working days so far (one number per semester, nothing per student). */
     private Integer totalWorkingDays;
 
-    /** Comma separated month names, e.g. JULY,AUGUST */
-    @Column(nullable = false, length = 200)
-    private String uploadedMonths = "";
+    @OneToMany(mappedBy = "semester", cascade = CascadeType.ALL)
+    @OrderBy("id ASC")
+    private List<SemesterMonthUpload> monthUploads = new java.util.ArrayList<>();
 
-    /** Comma separated student ids, fixed by the first upload. */
-    @Column(nullable = false, columnDefinition = "TEXT")
-    private String roster = "";
+    @OneToMany(mappedBy = "semester", cascade = CascadeType.ALL)
+    @OrderBy("id ASC")
+    private List<SemesterStudentRoster> studentRoster = new java.util.ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     private Status status = Status.IN_PROGRESS;
@@ -57,10 +57,6 @@ public class Semester {
         this.requiredMonths = requiredMonths;
     }
 
-    private static List<String> split(String value) {
-        return value.isEmpty() ? List.of() : Arrays.asList(value.split(","));
-    }
-
     public int totalWorkingDays() {
         return totalWorkingDays == null ? 0 : totalWorkingDays;
     }
@@ -69,17 +65,20 @@ public class Semester {
         totalWorkingDays = totalWorkingDays() + days;
     }
 
-    public List<String> months() { return split(uploadedMonths); }
-
-    public List<Integer> rosterIds() {
-        return split(roster).stream().map(Integer::valueOf).toList();
+    public List<String> months() {
+        return monthUploads.stream().map(SemesterMonthUpload::getMonth).toList();
     }
 
-    public void recordUpload(String month, List<Integer> studentIds) {
-        if (roster.isEmpty()) {
-            roster = String.join(",", studentIds.stream().map(String::valueOf).toList());
+    public List<Integer> rosterIds() {
+        return studentRoster.stream().map(SemesterStudentRoster::getStudentId).toList();
+    }
+
+    public void recordUpload(String month, List<Student> students) {
+        if (studentRoster.isEmpty()) {
+            students.forEach(student ->
+                    studentRoster.add(new SemesterStudentRoster(this, student)));
         }
-        uploadedMonths = uploadedMonths.isEmpty() ? month : uploadedMonths + "," + month;
+        monthUploads.add(new SemesterMonthUpload(this, month));
         if (months().size() >= requiredMonths) {
             status = Status.COMPLETED;
             completedAt = LocalDateTime.now();

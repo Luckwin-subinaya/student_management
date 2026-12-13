@@ -11,7 +11,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.math.BigDecimal;
 
 @Entity
 @Table(name = "student_monthly_attendance", uniqueConstraints = @UniqueConstraint(
@@ -39,29 +38,16 @@ public class StudentMonthlyAttendance {
     @Column(nullable = false)
     private int presentDays;
 
-    @Column(nullable = false)
-    private int cumulativeWorkingDays;
-
-    @Column(nullable = false)
-    private int cumulativePresentDays;
-
-    @Column(nullable = false, precision = 5, scale = 2)
-    private BigDecimal cumulativePercentage;
-
     protected StudentMonthlyAttendance() {
     }
 
     public StudentMonthlyAttendance(Student student, Semester semester, String month,
-            int workingDays, int presentDays, int cumulativeWorkingDays,
-            int cumulativePresentDays, BigDecimal cumulativePercentage) {
+            int workingDays, int presentDays) {
         this.student = student;
         this.semester = semester;
         this.month = month;
         this.workingDays = workingDays;
         this.presentDays = presentDays;
-        this.cumulativeWorkingDays = cumulativeWorkingDays;
-        this.cumulativePresentDays = cumulativePresentDays;
-        this.cumulativePercentage = cumulativePercentage;
     }
 
     public Integer getId() {
@@ -76,15 +62,11 @@ public class StudentMonthlyAttendance {
         return month;
     }
 
-    public int getCumulativeWorkingDays() {
-        return cumulativeWorkingDays;
+    public int getWorkingDays() {
+        return workingDays;
     }
 
-    public int getCumulativePresentDays() {
-        return cumulativePresentDays;
-    }
-
-    public BigDecimal getCumulativePercentage() {
-        return cumulativePercentage;
+    public int getPresentDays() {
+        return presentDays;
     }
 }

@@ -6,6 +6,7 @@ import com.example.demo.dto.attendance.StudentSemesterAttendanceReport;
 import com.example.demo.exception.AttendanceException;
 import com.example.demo.model.attendance.Semester;
 import com.example.demo.model.student.Student;
+import com.example.demo.model.student.StudentMonthlyAttendance;
 import com.example.demo.repository.attendance.AttendanceColumns;
 import com.example.demo.repository.attendance.SemesterRepository;
 import com.example.demo.repository.attendance.StudentMonthlyAttendanceRepository;
@@ -13,8 +14,13 @@ import com.example.demo.repository.student.StudentRepository;
 import com.example.demo.service.attendance.SemesterService;
 import com.example.demo.service.student.StudentService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.Principal;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -77,18 +83,25 @@ public class AttendanceController {
 
         var monthlyRows = monthlyAttendance.findByStudent_IdAndSemester_IdOrderByIdAsc(
                 student.getId(), semesterId);
-        var percentage = monthlyRows.isEmpty()
-                ? columns.get(semester.getSemesterNumber(), student.getId())
-                : monthlyRows.get(monthlyRows.size() - 1).getCumulativePercentage();
-        if (percentage == null) {
+        BigDecimal percentage = null;
+        if (semester.getStatus() == Semester.Status.COMPLETED) {
+            percentage = monthlyRows.isEmpty()
+                    ? columns.get(semester.getSemesterNumber(), student.getId())
+                    : cumulativePercentage(monthlyRows);
+        }
+        if (percentage == null && monthlyRows.isEmpty()) {
             throw new AttendanceException(HttpStatus.NOT_FOUND, "Attendance report not found");
         }
+        int cumulativeWorking = 0;
+        int cumulativePresent = 0;
         List<StudentSemesterAttendanceReport.MonthlyCumulativeAttendance> monthly =
-                monthlyRows.stream()
-                        .map(row -> new StudentSemesterAttendanceReport
-                                .MonthlyCumulativeAttendance(
-                                        row.getMonth(), row.getCumulativePercentage()))
-                        .toList();
+                new ArrayList<>();
+        for (var row : monthlyRows) {
+            cumulativeWorking += row.getWorkingDays();
+            cumulativePresent += row.getPresentDays();
+            monthly.add(new StudentSemesterAttendanceReport.MonthlyCumulativeAttendance(
+                    row.getMonth(), percentage(cumulativeWorking, cumulativePresent)));
+        }
 
         return new StudentSemesterAttendanceReport(
                 semester.getId(), semester.getSemesterNumber(),
@@ -124,6 +137,34 @@ public class AttendanceController {
     }
 
     private AttendanceSummaryResponse summary(Student student) {
-        return AttendanceSummaryResponse.from(student, columns.read(student.getId()));
+        if (student.getDepartment() == null) {
+            return AttendanceSummaryResponse.from(student, columns.read(student.getId()));
+        }
+        Set<Integer> inProgressSemesters = semesters
+                .findByDepartment_IdOrderByAcademicYearDescSemesterNumberAsc(
+                        student.getDepartment().getId())
+                .stream()
+                .filter(semester -> semester.getStatus() == Semester.Status.IN_PROGRESS)
+                .map(Semester::getSemesterNumber)
+                .collect(Collectors.toSet());
+        return AttendanceSummaryResponse.from(
+                student, inProgressSemesters.isEmpty()
+                        ? columns.read(student.getId())
+                        : columns.read(student.getId(), inProgressSemesters));
+    }
+
+    private static BigDecimal cumulativePercentage(List<StudentMonthlyAttendance> rows) {
+        int workingDays = rows.stream()
+                .mapToInt(StudentMonthlyAttendance::getWorkingDays)
+                .sum();
+        int presentDays = rows.stream()
+                .mapToInt(StudentMonthlyAttendance::getPresentDays)
+                .sum();
+        return percentage(workingDays, presentDays);
+    }
+
+    private static BigDecimal percentage(int workingDays, int presentDays) {
+        return BigDecimal.valueOf(presentDays * 100L)
+                .divide(BigDecimal.valueOf(workingDays), 2, RoundingMode.HALF_UP);
     }
 }

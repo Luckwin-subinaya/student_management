@@ -17,11 +17,13 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.Month;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,46 +89,52 @@ public class AttendanceCsvService {
         int number = semester.getSemesterNumber();
         int oldTotal = semester.totalWorkingDays();
         Map<Integer, BigDecimal> results = new LinkedHashMap<>();
-        Map<Integer, StudentMonthlyAttendance> latestMonthly = new LinkedHashMap<>();
+        Map<Integer, int[]> previousTotals = new HashMap<>();
         for (StudentMonthlyAttendance previous : monthlyAttendance
                 .findBySemester_IdAndStudent_IdInOrderByIdAsc(semesterId, ids)) {
-            latestMonthly.put(previous.getStudentId(), previous);
+            int[] totals = previousTotals.computeIfAbsent(
+                    previous.getStudentId(), ignored -> new int[2]);
+            totals[0] += previous.getWorkingDays();
+            totals[1] += previous.getPresentDays();
         }
         List<StudentMonthlyAttendance> monthlyRows = new ArrayList<>();
         for (Row row : rows) {
             BigDecimal old = columns.get(number, row.student().getId());
+            int[] previous = previousTotals.get(row.student().getId());
             if (first && old != null) {
                 throw invalid(row.student().getRegisterNumber()
                         + " already has attendance for semester " + number);
             }
-            if (!first && old == null) {
+            if (!first && old == null && previous == null) {
                 throw invalid("Missing earlier percentage for " + row.student().getRegisterNumber());
             }
-            StudentMonthlyAttendance previous = latestMonthly.get(row.student().getId());
-            int previousWorking = previous == null ? oldTotal
-                    : previous.getCumulativeWorkingDays();
+            int previousWorking = previous == null ? oldTotal : previous[0];
             int previousPresent = previous == null
                     ? first ? 0 : old.multiply(BigDecimal.valueOf(oldTotal))
                             .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
                             .intValueExact()
-                    : previous.getCumulativePresentDays();
+                    : previous[1];
             int cumulativeWorking = previousWorking + working;
             int cumulativePresent = previousPresent + row.present();
             BigDecimal percentage = BigDecimal.valueOf(cumulativePresent * 100L)
                     .divide(BigDecimal.valueOf(cumulativeWorking), 2, RoundingMode.HALF_UP);
             results.put(row.student().getId(), percentage);
             monthlyRows.add(new StudentMonthlyAttendance(row.student(), semester, month,
-                    working, row.present(), cumulativeWorking, cumulativePresent, percentage));
+                    working, row.present()));
         }
 
-        results.forEach((id, percentage) -> columns.set(number, id, percentage));
         monthlyAttendance.saveAll(monthlyRows);
         semester.addWorkingDays(working);
-        semester.recordUpload(month, ids);
+        semester.recordUpload(month, rows.stream().map(Row::student).toList());
+        if (semester.getStatus() == Semester.Status.COMPLETED) {
+            results.forEach((id, percentage) -> columns.set(number, id, percentage));
+        }
 
         return new AttendanceUploadResponse(SemesterResponse.from(semester),
                 rows.stream().map(r -> AttendanceSummaryResponse.from(
-                        r.student(), columns.read(r.student().getId()))).toList());
+                        r.student(), semester.getStatus() == Semester.Status.COMPLETED
+                                ? columns.read(r.student().getId())
+                                : columns.read(r.student().getId(), Set.of(number)))).toList());
     }
 
     private String parseMonth(String value) {

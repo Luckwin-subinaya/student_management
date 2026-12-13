@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -52,9 +53,14 @@ public class AttendanceColumns {
 
     /** Only semesters that have a value, e.g. {"sem1": 86.00}. */
     public Map<String, BigDecimal> read(Integer studentId) {
+        return read(studentId, Set.of());
+    }
+
+    /** Excludes values that belong to semesters whose attendance is still being uploaded. */
+    public Map<String, BigDecimal> read(Integer studentId, Set<Integer> excludedSemesters) {
         List<Integer> semesters = new ArrayList<>();
         for (int n = 1; n <= 8; n++) {
-            if (exists(n)) {
+            if (exists(n) && !excludedSemesters.contains(n)) {
                 semesters.add(n);
             }
         }
