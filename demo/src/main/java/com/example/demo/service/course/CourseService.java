@@ -3,6 +3,7 @@ package com.example.demo.service.course;
 import com.example.demo.dto.course.CourseAvailabilityResponse;
 import com.example.demo.dto.course.CourseCreateRequest;
 import com.example.demo.dto.course.CourseCreateRequest.DepartmentShare;
+import com.example.demo.dto.course.AdminDepartmentCourseResponse;
 import com.example.demo.exception.DepartmentNotFoundException;
 import com.example.demo.model.auth.AppUser;
 import com.example.demo.model.course.Course;
@@ -84,6 +85,11 @@ public class CourseService {
         }
 
         allocationRepository.saveAll(allocations);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminDepartmentCourseResponse> listAllCourseAllocationsForAdmin() {
+        return allocationRepository.findAllCourseAllocationsForAdmin();
     }
 
     @Transactional(readOnly = true)

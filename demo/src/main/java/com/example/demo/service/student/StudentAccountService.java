@@ -46,8 +46,8 @@ public class StudentAccountService {
                     "This student already has a login account");
         }
 
-        String username = request.username().trim().toLowerCase(Locale.ROOT);
-        AppUser appUser = appUserRepository.findByUsername(username).orElse(null);
+        String email = student.getEmail().trim().toLowerCase(Locale.ROOT);
+        AppUser appUser = appUserRepository.findByUsername(email).orElse(null);
 
         if (appUser != null) {
             if (!"USER".equals(appUser.getRole()) || appUser.getStudent() != null) {
@@ -55,6 +55,8 @@ public class StudentAccountService {
                         HttpStatus.CONFLICT,
                         "This account cannot be linked to the student");
             }
+
+            appUser.setEmail(email);
             appUser.setStudent(student);
         } else {
             String password = request.password();
@@ -65,19 +67,19 @@ public class StudentAccountService {
                         "A new account needs a password of 12 to 64 characters");
             }
 
-            int passwordBytes =
-                    password.getBytes(StandardCharsets.UTF_8).length;
+            int passwordBytes = password.getBytes(StandardCharsets.UTF_8).length;
             if (passwordBytes > 72) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Password must not exceed 72 UTF-8 bytes");
             }
 
-            appUser = new AppUser(username, passwordEncoder.encode(password));
+            appUser = new AppUser(email, passwordEncoder.encode(password));
+            appUser.setEmail(email);
             appUser.setStudent(student);
         }
 
         appUserRepository.save(appUser);
-        return new StudentAccountResponse(username, studentId);
+        return new StudentAccountResponse(email, studentId);
     }
 }

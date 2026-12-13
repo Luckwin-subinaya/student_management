@@ -51,25 +51,9 @@ public class SuperAdminInitializer implements ApplicationRunner {
 
         List<AppUser> existingSuperAdmins =
                 appUserRepository.findAllByRole(SUPERADMIN_ROLE);
-        AppUser configuredAccount = appUserRepository
-                .findByUsername(normalizedUsername)
-                .orElse(null);
-
-        if (configuredAccount != null) {
-            if (!SUPERADMIN_ROLE.equals(configuredAccount.getRole())
-                    || configuredAccount.getDepartment() != null
-                    || existingSuperAdmins.size() != 1
-                    || !existingSuperAdmins.get(0).getUsername()
-                            .equals(normalizedUsername)) {
-                throw new IllegalStateException(
-                        "Configured superadmin username conflicts with an existing account");
-            }
-            return;
-        }
 
         if (!existingSuperAdmins.isEmpty()) {
-            throw new IllegalStateException(
-                    "A different superadmin account already exists");
+            return;
         }
 
         AppUser superAdmin = new AppUser(
@@ -77,6 +61,7 @@ public class SuperAdminInitializer implements ApplicationRunner {
                 passwordEncoder.encode(rawPassword)
         );
         superAdmin.setRole(SUPERADMIN_ROLE);
+        superAdmin.setEmail(normalizedUsername);
         appUserRepository.save(superAdmin);
     }
 }
