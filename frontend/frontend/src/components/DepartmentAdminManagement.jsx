@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import { Field, PageHeading } from "./UIComponents.jsx";
 
-const EMPTY_ADMIN_FORM = { username: "", password: "", departmentId: "" };
+const EMPTY_ADMIN_FORM = { email: "", password: "", departmentId: "" };
 
 export default function DepartmentAdminManagement() {
   const [admins, setAdmins] = useState([]);
@@ -93,7 +93,7 @@ export default function DepartmentAdminManagement() {
       await apiRequest("/admin/department-admins", {
         method: "POST",
         body: JSON.stringify({
-          username: adminForm.username.trim(),
+          email: adminForm.email.trim().toLowerCase(),
           password: adminForm.password,
           departmentId: Number(adminForm.departmentId),
         }),
@@ -149,27 +149,33 @@ export default function DepartmentAdminManagement() {
         <form className="student-form panel account-card" onSubmit={createAdmin}>
           <span className="setup-step">STEP 2</span>
           <h2>Add its department admin</h2>
-          <Field label="Username">
+          <Field label="Email">
             <input
-              autoComplete="off"
-              minLength="3"
-              maxLength="80"
+              type="email"
+              autoComplete="email"
+              maxLength="100"
               required
-              value={adminForm.username}
-              onChange={(event) => setAdminForm({ ...adminForm, username: event.target.value })}
-              placeholder="Admin username"
+              value={adminForm.email}
+              onChange={(event) =>
+                setAdminForm({ ...adminForm, email: event.target.value })
+              }
+              placeholder="admin@example.edu"
             />
           </Field>
-          <Field label="password">
+          <Field label="Password">
             <input
               type="password"
               autoComplete="new-password"
               minLength="12"
               maxLength="64"
+              pattern="(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{12,64}"
+              title="Use 12–64 characters, including an uppercase letter, a number, and a special symbol."
               required
               value={adminForm.password}
-              onChange={(event) => setAdminForm({ ...adminForm, password: event.target.value })}
-              placeholder="At least 12 characters"
+              onChange={(event) =>
+                setAdminForm({ ...adminForm, password: event.target.value })
+              }
+              placeholder="12+ characters, with uppercase, number, and symbol"
             />
           </Field>
           <Field label="Department">
@@ -240,11 +246,13 @@ export default function DepartmentAdminManagement() {
           ) : admins.length ? (
             <div className="table-scroll">
               <table className="student-table">
-                <thead><tr><th>Username</th><th>Department</th></tr></thead>
+                <thead>
+                  <tr><th>Email</th><th>Department</th></tr>
+                </thead>
                 <tbody>
                   {admins.map((admin) => (
                     <tr key={admin.id}>
-                      <td>{admin.username}</td>
+                      <td>{admin.email}</td>
                       <td>{admin.departmentName}</td>
                     </tr>
                   ))}

@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../api";
@@ -47,11 +46,12 @@ export default function Login({ onLogin }) {
 
             <Field label="Username">
               <input
+                type="text"
                 autoComplete="username"
                 required
                 value={form.username}
-                onChange={(e) =>
-                  setForm({ ...form, username: e.target.value })
+                onChange={(event) =>
+                  setForm({ ...form, username: event.target.value })
                 }
                 placeholder="Enter username"
               />

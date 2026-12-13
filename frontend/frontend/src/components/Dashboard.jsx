@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api";
-import StudentManagement from "./StudentManagement.jsx";
+
 import { DetailItem, Field, Modal, PageHeading } from "./UIComponents.jsx";
 
 export default function Dashboard({
@@ -353,11 +353,9 @@ function getReadAnnouncementIds(studentId) {
 function DepartmentAdminDashboard({
   students,
   department,
-  refreshStudents,
   setNotice,
 }) {
   const [semesters, setSemesters] = useState([]);
-  const [attendance, setAttendance] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -371,10 +369,9 @@ function DepartmentAdminDashboard({
       apiRequest("/api/attendance/students"),
       apiRequest("/api/announcements"),
     ])
-      .then(([semesterResults, attendanceResults, messages]) => {
+      .then(([semesterResults, messages]) => {
         if (active) {
           setSemesters(semesterResults);
-          setAttendance(attendanceResults);
           setAnnouncements(messages);
         }
       })
@@ -410,9 +407,6 @@ function DepartmentAdminDashboard({
     }
   }
 
-  const semesterNumbers = [...new Set(
-    semesters.map((semester) => semester.semesterNumber)
-  )].sort((a, b) => a - b);
 
   return (
     <>
@@ -486,64 +480,7 @@ function DepartmentAdminDashboard({
         </form>
       </section>
 
-      <section className="panel dashboard-panel">
-        <div className="section-heading">
-          <div>
-            <h2>Attendance overview</h2>
-            <p>Monthly attendance percentages for your students.</p>
-          </div>
-          <Link className="text-link" to="/attendance">Open attendance</Link>
-        </div>
-        {loading ? (
-          <p className="page-state">Loading attendance…</p>
-        ) : (
-          <div className="table-scroll">
-            <table className="student-table">
-              <thead>
-                <tr>
-                  <th>Register number</th>
-                  <th>Student</th>
-                  {semesterNumbers.map((number) => (
-                    <th key={number}>Semester {number}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {attendance.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.registerNumber || "—"}</td>
-                    <td>{item.name}</td>
-                    {semesterNumbers.map((number) => {
-                      const percentage = item.semesterAttendance?.[`sem${number}`];
-                      return (
-                        <td key={number}>
-                          {percentage == null ? "—" : `${percentage}%`}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-                {!attendance.length && (
-                  <tr>
-                    <td colSpan={2 + semesterNumbers.length}>
-                      No attendance records yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
 
-      <StudentManagement
-        students={students}
-        canManage={Boolean(department)}
-        departmentId={department?.id}
-        departmentName={department?.name}
-        refreshStudents={refreshStudents}
-        setNotice={setNotice}
-      />
 
       <section className="panel results-panel">
         <div className="section-heading">
