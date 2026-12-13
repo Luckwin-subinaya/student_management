@@ -179,8 +179,8 @@ function StudentForm({
         !form.departmentId || form.cgpa === "" || !form.registerNumber.trim() ||
         !Number.isFinite(Number(form.cgpa)) ||
         Number(form.cgpa) < 0 ||
-        !/^[A-Za-z0-9-]{1,30}$/.test(form.registerNumber.trim()) ||
-        (!student && (form.password.length < 12 || form.password.length > 64))) {
+        !/^\d{2}[A-Za-z]{2,6}\d{2}$/.test(form.registerNumber.trim()) ||
+        (!student && !/^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{12,64}$/.test(form.password))) {
       return;
     }
     if (Number(form.departmentId) < 1 || !Number.isInteger(Number(form.departmentId))) {
@@ -235,8 +235,8 @@ function StudentForm({
         </Field>
 
         <Field label="Register number">
-          <input name="registerNumber" placeholder="e.g. STU-1001"
-            maxLength="30" pattern="[A-Za-z0-9-]+" required
+          <input name="registerNumber" placeholder="e.g. 23CS01"
+            maxLength="30" pattern="^\d{2}[A-Za-z]{2,6}\d{2}$" required
             value={form.registerNumber} onChange={update} />
         </Field>
 
@@ -251,6 +251,8 @@ function StudentForm({
               required
               value={form.password}
               onChange={update}
+              pattern="(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{12,64}"
+              title="Use 12–64 characters, including an uppercase letter, a number, and a special symbol."
             />
             <small>The student will use their email and this password to sign in.</small>
           </Field>

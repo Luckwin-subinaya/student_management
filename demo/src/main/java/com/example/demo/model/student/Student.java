@@ -2,6 +2,11 @@ package com.example.demo.model.student;
 
 import jakarta.persistence.Column;
 
+import java.math.BigDecimal;
+
+import org.jspecify.annotations.Nullable;
+
+import com.example.demo.model.attendance.Semester;
 import com.example.demo.model.department.Department;
 
 import jakarta.persistence.Entity;
@@ -81,5 +86,20 @@ public class Student {
 
     public void setRegisterNumber(String registerNumber) {
         this.registerNumber = registerNumber;
+    }
+
+    public @Nullable Object getSemesterAttendance() {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'getSemesterAttendance'");
+    }
+
+    public void recordMonthlyAttendance(Semester semester, BigDecimal bigDecimal, int i) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'recordMonthlyAttendance'");
+    }
+
+    public void initializeSemesterAttendance(Semester semester) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'initializeSemesterAttendance'");
     }
 }

@@ -6,8 +6,10 @@ import com.example.demo.dto.attendance.SemesterResponse;
 import com.example.demo.exception.AttendanceException;
 import com.example.demo.model.attendance.Semester;
 import com.example.demo.model.student.Student;
+import com.example.demo.model.student.StudentMonthlyAttendance;
 import com.example.demo.repository.attendance.AttendanceColumns;
 import com.example.demo.repository.attendance.SemesterRepository;
+import com.example.demo.repository.attendance.StudentMonthlyAttendanceRepository;
 import com.example.demo.repository.student.StudentRepository;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -35,14 +37,17 @@ public class AttendanceCsvService {
     private final StudentRepository students;
     private final SemesterService semesterService;
     private final AttendanceColumns columns;
+    private final StudentMonthlyAttendanceRepository monthlyAttendance;
 
     public AttendanceCsvService(SemesterRepository semesters,
             StudentRepository students, SemesterService semesterService,
-            AttendanceColumns columns) {
+            AttendanceColumns columns,
+            StudentMonthlyAttendanceRepository monthlyAttendance) {
         this.semesters = semesters;
         this.students = students;
         this.semesterService = semesterService;
         this.columns = columns;
+        this.monthlyAttendance = monthlyAttendance;
     }
 
     @Transactional
@@ -81,8 +86,13 @@ public class AttendanceCsvService {
 
         int number = semester.getSemesterNumber();
         int oldTotal = semester.totalWorkingDays();
-        int newTotal = oldTotal + working;
         Map<Integer, BigDecimal> results = new LinkedHashMap<>();
+        Map<Integer, StudentMonthlyAttendance> latestMonthly = new LinkedHashMap<>();
+        for (StudentMonthlyAttendance previous : monthlyAttendance
+                .findBySemester_IdAndStudent_IdInOrderByIdAsc(semesterId, ids)) {
+            latestMonthly.put(previous.getStudentId(), previous);
+        }
+        List<StudentMonthlyAttendance> monthlyRows = new ArrayList<>();
         for (Row row : rows) {
             BigDecimal old = columns.get(number, row.student().getId());
             if (first && old != null) {
@@ -92,14 +102,25 @@ public class AttendanceCsvService {
             if (!first && old == null) {
                 throw invalid("Missing earlier percentage for " + row.student().getRegisterNumber());
             }
-            // Rebuild earlier present days from the percentage; exact for one semester.
-            int before = first ? 0 : old.multiply(BigDecimal.valueOf(oldTotal))
-                    .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).intValueExact();
-            results.put(row.student().getId(), BigDecimal.valueOf((before + row.present()) * 100L)
-                    .divide(BigDecimal.valueOf(newTotal), 2, RoundingMode.HALF_UP));
+            StudentMonthlyAttendance previous = latestMonthly.get(row.student().getId());
+            int previousWorking = previous == null ? oldTotal
+                    : previous.getCumulativeWorkingDays();
+            int previousPresent = previous == null
+                    ? first ? 0 : old.multiply(BigDecimal.valueOf(oldTotal))
+                            .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
+                            .intValueExact()
+                    : previous.getCumulativePresentDays();
+            int cumulativeWorking = previousWorking + working;
+            int cumulativePresent = previousPresent + row.present();
+            BigDecimal percentage = BigDecimal.valueOf(cumulativePresent * 100L)
+                    .divide(BigDecimal.valueOf(cumulativeWorking), 2, RoundingMode.HALF_UP);
+            results.put(row.student().getId(), percentage);
+            monthlyRows.add(new StudentMonthlyAttendance(row.student(), semester, month,
+                    working, row.present(), cumulativeWorking, cumulativePresent, percentage));
         }
 
         results.forEach((id, percentage) -> columns.set(number, id, percentage));
+        monthlyAttendance.saveAll(monthlyRows);
         semester.addWorkingDays(working);
         semester.recordUpload(month, ids);
 

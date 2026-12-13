@@ -28,12 +28,15 @@ public record StudentCreateRequest(
 
         @NotBlank(message = "Register number is required")
         @Pattern(
-                regexp = "[A-Za-z0-9-]{1,30}",
-                message = "Use letters, digits or hyphen (max 30)")
+                regexp = "\\d{2}[A-Za-z]{2,6}\\d{2}",
+                message = "Use YYDEPTNN format, e.g. 26CS01")
         String registerNumber,
 
         @NotBlank(message = "Password is required")
         @Size(min = 12, max = 64, message = "Password must be 12 to 64 characters")
+        @Pattern(
+                regexp = "(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9\\s]).{12,64}",
+                message = "Password must be 12 to 64 characters and include an uppercase letter, a number, and a special symbol")
         String password
 ) {
 }

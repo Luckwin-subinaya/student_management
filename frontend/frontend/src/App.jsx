@@ -27,6 +27,8 @@ export default function App() {
 
 function StudentPortal() {
   const [token, setToken] = useState(getAccessToken);
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [students, setStudents] = useState([]);
   const [department, setDepartment] = useState(null);
   const [loading, setLoading] = useState(() =>
@@ -122,26 +124,36 @@ function StudentPortal() {
     return "/dashboard";
   }
 
-  async function handleLogout() {
-    let logoutError = "";
+async function handleLogout() {
+  setIsSigningOut(true);
+
+  let logoutError = "";
+
+  try {
     if (getAccessToken()) {
-      try {
-        await apiRequest("/auth/logout", { method: "POST" });
-      } catch (error) {
-        logoutError = error.message;
-      }
+      await apiRequest("/auth/logout", { method: "POST" });
     }
+  } catch (error) {
+    logoutError = error.message;
+  } finally {
     clearAccessToken();
     setToken(null);
     setLoading(false);
     setDepartment(null);
     setLoadError("");
-    setNotice(logoutError
-      ? `Signed out here, but the server could not revoke the session: ${logoutError}`
-      : "You have been signed out.");
+    setShowLogoutDialog(false);
+    setIsSigningOut(false);
+
+    setNotice(
+      logoutError
+        ? `Signed out here, but the server could not revoke the session: ${logoutError}`
+        : "You have been signed out."
+    );
   }
+}
 
   const protectedPage = (page, requiredRole) => {
+
     if (!token) return <Navigate to="/login" replace />;
     if (!hasRole(token, requiredRole)) {
       return (
@@ -221,7 +233,7 @@ function StudentPortal() {
             <div className="topbar-account">
               <span className="topbar-username">{username}</span>
               <span className="role-badge">{roleLabel}</span>
-              <button className="button button-secondary" onClick={handleLogout}>
+              <button className="button button-secondary" onClick={() => setShowLogoutDialog(true)}>
                 Sign out
               </button>
             </div>
@@ -318,6 +330,52 @@ function StudentPortal() {
             <Route path="/account" element={<Navigate to="/login" replace />} />
             <Route path="*" element={<h2>Page Not Found</h2>} />
           </Routes>
+          {showLogoutDialog && (
+  <div
+    className="logout-overlay"
+    onClick={() => {
+      if (!isSigningOut) setShowLogoutDialog(false);
+    }}
+  >
+    <div
+      className="logout-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="logout-title"
+      aria-describedby="logout-description"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="logout-icon">
+        <span>↪</span>
+      </div>
+
+      <h2 id="logout-title">Sign out?</h2>
+
+      <p id="logout-description">
+        Are you sure you want to sign out of your account?
+        You will need to log in again to access your dashboard.
+      </p>
+
+      <div className="logout-actions">
+        <button
+          className="logout-cancel"
+          onClick={() => setShowLogoutDialog(false)}
+          disabled={isSigningOut}
+        >
+          Cancel
+        </button>
+
+        <button
+          className="logout-confirm"
+          onClick={handleLogout}
+          disabled={isSigningOut}
+        >
+          {isSigningOut ? "Signing out..." : "Yes, Sign out"}
+        </button>
+      </div>
+    </div>
+  </div>
+)}
         </div>
       </main>
     </div>

@@ -40,8 +40,8 @@ classDiagram
         +getStudentbyNameIgnore(String) List~Student~
         +findByEmail(String) List~Student~
         +getStudentbyNameandDep(String, Integer) List~Student~
-        +addStudent(String, Integer, Double, String) Student
-        +updateStudent(int, String, Integer, Double, String) Student
+        +addStudent(String, Integer, Double, String, String) Student
+        +updateStudent(int, String, Integer, Double, String, String) Student
         +deleteStudent(int) void
     }
 
@@ -84,11 +84,26 @@ classDiagram
         -String name
         -String email
         -Double cgpa
+        -String registerNumber
+        -List~StudentSemesterAttendance~ semesterAttendances
         +getId() Integer
         +getName() String
         +getEmail() String
         +getCgpa() Double
         +getDepartment() Department
+        +getSemesterAttendance() Map~String, BigDecimal~
+    }
+
+    class StudentSemesterAttendance {
+        -Integer id
+        -BigDecimal percentage
+        +addMonthlyPercentage(BigDecimal, int) void
+    }
+
+    class Semester {
+        -Integer id
+        -int semesterNumber
+        -String academicYear
     }
 
     class RefreshToken {
@@ -112,9 +127,12 @@ classDiagram
     class StudentRequest {
         <<record>>
         +name String
+        +registerNumber String
         +departmentId Integer
         +cgpa Double
         +email String
+        +registerNumber String
+        +semesterAttendance Map~String, BigDecimal~
     }
 
     class StudentResponse {
@@ -181,4 +199,6 @@ classDiagram
 
     RefreshToken "0..*" --> "1" AppUser : belongs to
     Student "0..*" --> "0..1" Department : belongs to
+    Student "1" --> "0..*" StudentSemesterAttendance : has
+    StudentSemesterAttendance "0..*" --> "1" Semester : tracks
 ```
