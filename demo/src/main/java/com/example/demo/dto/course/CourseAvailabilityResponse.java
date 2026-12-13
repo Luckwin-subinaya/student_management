@@ -8,6 +8,7 @@ public record CourseAvailabilityResponse(
         int departmentAllocationPercent,
         int departmentSeatLimit,
         long departmentEnrolled,
-        long availableSeats
+        long availableSeats,
+        boolean enrolled
 ) {
 }

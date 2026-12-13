@@ -27,6 +27,20 @@ export function hasRole(token, role) {
   }
 }
 
+export function getTokenSubject(token) {
+  if (!token) return "";
+
+  try {
+    const encodedPayload = token.split(".")[1]
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    const payload = JSON.parse(atob(encodedPayload));
+    return typeof payload.sub === "string" ? payload.sub : "";
+  } catch {
+    return "";
+  }
+}
+
 export async function apiRequest(path, options = {}) {
   const headers = new Headers(options.headers || {});
   const token = getAccessToken();

@@ -10,6 +10,7 @@ export default function StudentManagement({
   refreshStudents,
   setNotice,
   departmentId,
+  departmentName,
 }) {
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("");
@@ -119,6 +120,7 @@ export default function StudentManagement({
           student={selected}
           departments={departments}
           departmentId={departmentId}
+          departmentName={departmentName}
           error={error}
           saving={saving}
           onSave={save}
@@ -149,6 +151,7 @@ function StudentForm({
   student,
   departments,
   departmentId,
+  departmentName,
   error,
   saving,
   onSave,
@@ -164,6 +167,7 @@ function StudentForm({
     registerNumber: student?.registerNumber || "",
     password: "",
   });
+  const assignedDepartment = student?.department || departmentName;
 
   function update(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -210,14 +214,20 @@ function StudentForm({
             value={form.email} onChange={update} />
         </Field>
 
-        <Field label="Department ID">
-          <input name="departmentId" type="number" min="1" step="1"
-            required readOnly={departmentId != null}
-            value={form.departmentId} onChange={update} />
-          {departmentId == null && departments.length > 0 && (
-            <small>Available: {departments.map(([id, name]) => `${name} (${id})`).join(", ")}</small>
-          )}
-        </Field>
+        {departmentId != null ? (
+          <Field label="Department">
+            <input type="text" readOnly value={assignedDepartment || "Assigned department"} />
+            <small>Students are assigned to your department automatically.</small>
+          </Field>
+        ) : (
+          <Field label="Department ID">
+            <input name="departmentId" type="number" min="1" step="1"
+              required value={form.departmentId} onChange={update} />
+            {departments.length > 0 && (
+              <small>Available: {departments.map(([id, name]) => `${name} (${id})`).join(", ")}</small>
+            )}
+          </Field>
+        )}
 
         <Field label="CGPA">
           <input name="cgpa" type="number" min="0" step="0.01" required

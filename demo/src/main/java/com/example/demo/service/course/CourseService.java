@@ -91,27 +91,21 @@ public class CourseService {
         Student student = requireStudent(username);
         Integer departmentId = student.getDepartment().getId();
 
-        return courseRepository.findByActiveTrueOrderByNameAsc()
+        return allocationRepository
+                .findByDepartment_IdAndCourse_ActiveTrueOrderByCourse_NameAsc(departmentId)
                 .stream()
-                .map(course -> {
-                    CourseDepartmentAllocation allocation = allocationRepository
-                            .findByCourse_IdAndDepartment_Id(
-                                    course.getId(),
-                                    departmentId
-                            )
-                            .orElse(null);
-
-                    int seatLimit = allocation == null
-                            ? 0
-                            : allocation.getSeatLimit();
-                    int percentage = allocation == null
-                            ? 0
-                            : allocation.getAllocationPercent();
-
+                .map(allocation -> {
+                    Course course = allocation.getCourse();
+                    int seatLimit = allocation.getSeatLimit();
                     long enrolled = enrollmentRepository
                             .countByCourse_IdAndStudent_Department_Id(
                                     course.getId(),
                                     departmentId
+                            );
+                    boolean enrolledByStudent =
+                            enrollmentRepository.existsByCourse_IdAndStudent_Id(
+                                    course.getId(),
+                                    student.getId()
                             );
 
                     return new CourseAvailabilityResponse(
@@ -119,10 +113,11 @@ public class CourseService {
                             course.getCode(),
                             course.getName(),
                             course.getTotalSeats(),
-                            percentage,
+                            allocation.getAllocationPercent(),
                             seatLimit,
                             enrolled,
-                            Math.max(0, seatLimit - enrolled)
+                            Math.max(0, seatLimit - enrolled),
+                            enrolledByStudent
                     );
                 })
                 .toList();

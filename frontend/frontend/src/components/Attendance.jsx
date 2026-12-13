@@ -7,14 +7,13 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-export default function Attendance() {
+export default function Attendance({ department }) {
   const [semesters, setSemesters] = useState([]);
   const [students, setStudents] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     semesterNumber: "1",
-    departmentId: "",
     academicYear: "2026-2027",
     requiredMonths: "4",
   });
@@ -66,12 +65,17 @@ export default function Attendance() {
 
   async function createSemester(event) {
     event.preventDefault();
+    if (!department) {
+      setError("Your department details are unavailable.");
+      return;
+    }
+
     await run(async () => {
       const created = await apiRequest("/api/semesters", {
         method: "POST",
         body: JSON.stringify({
           semesterNumber: Number(form.semesterNumber),
-          departmentId: Number(form.departmentId),
+          departmentId: Number(department.id),
           academicYear: form.academicYear,
           requiredMonths: Number(form.requiredMonths),
         }),
@@ -145,10 +149,19 @@ export default function Attendance() {
       {showForm && (
         <form className="student-form panel account-card" onSubmit={createSemester}>
           {semesterInput("semesterNumber", "Semester (1–8)")}
-          {semesterInput("departmentId", "Department ID")}
+          <Field label="Department">
+            <input type="text" readOnly value={department?.name || ""} />
+            <small>The semester will be created for your assigned department.</small>
+          </Field>
           {semesterInput("academicYear", "Academic year", "text")}
           {semesterInput("requiredMonths", "Required months (1–12)")}
-          <button className="button button-primary" type="submit">Create semester</button>
+          <button
+            className="button button-primary"
+            type="submit"
+            disabled={!department}
+          >
+            Create semester
+          </button>
         </form>
       )}
 

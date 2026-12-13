@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api";
 import StudentManagement from "./StudentManagement.jsx";
-import { DetailItem, Field, PageHeading } from "./UIComponents.jsx";
+import { DetailItem, Field, Modal, PageHeading } from "./UIComponents.jsx";
 
 export default function Dashboard({
   role,
   students,
+  department,
   refreshStudents,
   setNotice,
 }) {
@@ -17,6 +18,7 @@ export default function Dashboard({
     return (
       <DepartmentAdminDashboard
         students={students}
+        department={department}
         refreshStudents={refreshStudents}
         setNotice={setNotice}
       />
@@ -28,6 +30,7 @@ export default function Dashboard({
 function StudentDashboard() {
   const [student, setStudent] = useState(null);
   const [announcements, setAnnouncements] = useState([]);
+  const [unreadAnnouncements, setUnreadAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -41,6 +44,10 @@ function StudentDashboard() {
         if (active) {
           setStudent(studentDetails);
           setAnnouncements(messages);
+          const readIds = new Set(getReadAnnouncementIds(studentDetails.id));
+          setUnreadAnnouncements(
+            messages.filter((announcement) => !readIds.has(String(announcement.id)))
+          );
         }
       })
       .catch((requestError) => {
@@ -55,8 +62,61 @@ function StudentDashboard() {
     };
   }, []);
 
+  function dismissAnnouncements() {
+    if (student) {
+      const readIds = new Set(getReadAnnouncementIds(student.id));
+      unreadAnnouncements.forEach(({ id }) => readIds.add(String(id)));
+      localStorage.setItem(
+        `student-announcements-read-${student.id}`,
+        JSON.stringify([...readIds])
+      );
+    }
+    setUnreadAnnouncements([]);
+  }
+
   return (
     <>
+      {unreadAnnouncements.length > 0 && (
+        <Modal onClose={dismissAnnouncements} labelledBy="new-announcements-title">
+          <div className="modal-heading">
+            <div>
+              <span className="eyebrow">NEW DEPARTMENT UPDATE</span>
+              <h2 id="new-announcements-title">
+                {unreadAnnouncements.length === 1
+                  ? "New announcement"
+                  : `${unreadAnnouncements.length} new announcements`}
+              </h2>
+            </div>
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="Close announcements"
+              onClick={dismissAnnouncements}
+            >
+              ×
+            </button>
+          </div>
+          <div className="announcement-popup-list">
+            {unreadAnnouncements.map((announcement) => (
+              <article className="announcement-card" key={announcement.id}>
+                <p>{announcement.message}</p>
+                <small>
+                  {announcement.postedBy} · {new Date(announcement.createdAt).toLocaleString()}
+                </small>
+              </article>
+            ))}
+          </div>
+          <div className="modal-actions">
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={dismissAnnouncements}
+            >
+              Got it
+            </button>
+          </div>
+        </Modal>
+      )}
       <PageHeading
         title="Student dashboard"
         description="Your student details and latest department messages."
@@ -106,8 +166,23 @@ function StudentDashboard() {
   );
 }
 
-function DepartmentAdminDashboard({ students, refreshStudents, setNotice }) {
-  const [department, setDepartment] = useState(null);
+function getReadAnnouncementIds(studentId) {
+  try {
+    const savedIds = JSON.parse(
+      localStorage.getItem(`student-announcements-read-${studentId}`) || "[]"
+    );
+    return Array.isArray(savedIds) ? savedIds.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function DepartmentAdminDashboard({
+  students,
+  department,
+  refreshStudents,
+  setNotice,
+}) {
   const [semesters, setSemesters] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
@@ -119,14 +194,12 @@ function DepartmentAdminDashboard({ students, refreshStudents, setNotice }) {
   useEffect(() => {
     let active = true;
     Promise.all([
-      apiRequest("/api/department/me"),
       apiRequest("/api/semesters"),
       apiRequest("/api/attendance/students"),
       apiRequest("/api/announcements"),
     ])
-      .then(([departmentInfo, semesterResults, attendanceResults, messages]) => {
+      .then(([semesterResults, attendanceResults, messages]) => {
         if (active) {
-          setDepartment(departmentInfo);
           setSemesters(semesterResults);
           setAttendance(attendanceResults);
           setAnnouncements(messages);
@@ -194,7 +267,6 @@ function DepartmentAdminDashboard({ students, refreshStudents, setNotice }) {
         ) : department ? (
           <div className="detail-grid dashboard-details">
             <DetailItem label="Department" value={department.name} />
-            <DetailItem label="Department ID" value={department.id} />
           </div>
         ) : null}
       </section>
@@ -295,6 +367,7 @@ function DepartmentAdminDashboard({ students, refreshStudents, setNotice }) {
         students={students}
         canManage={Boolean(department)}
         departmentId={department?.id}
+        departmentName={department?.name}
         refreshStudents={refreshStudents}
         setNotice={setNotice}
       />

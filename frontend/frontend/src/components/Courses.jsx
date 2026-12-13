@@ -4,7 +4,6 @@ import { PageHeading } from "./UIComponents.jsx";
 
 export default function Courses() {
   const [courses, setCourses] = useState([]);
-  const [enrolledCourseIds, setEnrolledCourseIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [enrollingId, setEnrollingId] = useState(null);
   const [error, setError] = useState("");
@@ -55,30 +54,28 @@ export default function Courses() {
       const result = await apiRequest(`/courses/${course.courseId}/enroll`, {
         method: "POST",
       });
-      setEnrolledCourseIds((current) =>
-        current.includes(course.courseId)
-          ? current
-          : [...current, course.courseId]
-      );
       setCourses((current) => current.map((item) =>
         item.courseId === result.courseId
           ? {
               ...item,
               departmentEnrolled: result.departmentEnrolled,
               availableSeats: result.availableSeats,
+              enrolled: true,
             }
           : item
       ));
       setNotice(`Enrolled in ${result.courseCode} — ${result.courseName}.`);
     } catch (requestError) {
       if (requestError.message.toLowerCase().includes("already enrolled")) {
-        setEnrolledCourseIds((current) =>
-          current.includes(course.courseId)
-            ? current
-            : [...current, course.courseId]
-        );
+        setCourses((current) => current.map((item) =>
+          item.courseId === course.courseId
+            ? { ...item, enrolled: true }
+            : item
+        ));
+        setNotice("You are already enrolled in this course.");
+      } else {
+        setError(requestError.message);
       }
-      setError(requestError.message);
     } finally {
       setEnrollingId(null);
     }
@@ -118,8 +115,7 @@ export default function Courses() {
       {!loading && courses.length > 0 && (
         <div className="course-list">
           {courses.map((course) => {
-            const alreadyEnrolled = enrolledCourseIds.includes(course.courseId);
-            const notAllocated = course.departmentSeatLimit === 0;
+            const alreadyEnrolled = course.enrolled;
             const full = course.availableSeats === 0;
 
             return (
@@ -141,16 +137,14 @@ export default function Courses() {
                   <p><span>Seats remaining</span><strong>{course.availableSeats}</strong></p>
                 </div>
                 <div className="course-action">
-                  {notAllocated ? (
-                    <span>This course is not allocated to your department.</span>
-                  ) : alreadyEnrolled ? (
+                  {alreadyEnrolled ? (
                     <span>You are enrolled in this course.</span>
                   ) : full ? (
                     <span>No department seats remain.</span>
                   ) : null}
                   <button
                     className="button button-primary"
-                    disabled={alreadyEnrolled || notAllocated || full || enrollingId !== null}
+                    disabled={alreadyEnrolled || full || enrollingId !== null}
                     onClick={() => enroll(course)}
                   >
                     {enrollingId === course.courseId

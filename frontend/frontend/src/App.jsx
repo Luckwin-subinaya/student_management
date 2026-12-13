@@ -4,7 +4,7 @@ import {
   Route, Routes, useParams
 } from "react-router-dom";
 import {
-  apiRequest, clearAccessToken, getAccessToken, hasRole, setAccessToken
+  apiRequest, clearAccessToken, getAccessToken, getTokenSubject, hasRole, setAccessToken
 } from "./api";
 import StudentManagement from "./components/StudentManagement";
 import FindStudent from "./components/FindStudent";
@@ -28,6 +28,7 @@ export default function App() {
 function StudentPortal() {
   const [token, setToken] = useState(getAccessToken);
   const [students, setStudents] = useState([]);
+  const [department, setDepartment] = useState(null);
   const [loading, setLoading] = useState(() =>
     Boolean(getAccessToken() && hasRole(getAccessToken(), "DEPARTMENT_ADMIN"))
   );
@@ -36,10 +37,19 @@ function StudentPortal() {
   const canManage = hasRole(token, "DEPARTMENT_ADMIN");
   const canEnrollCourses = hasRole(token, "USER");
   const isSuperAdmin = hasRole(token, "SUPERADMIN");
+  const username = getTokenSubject(token);
+  const roleLabel = isSuperAdmin
+    ? "Superadmin"
+    : canManage
+      ? "Department admin"
+      : canEnrollCourses
+        ? "Student"
+        : "";
 
   const refreshStudents = useCallback(async () => {
     if (!getAccessToken()) {
       setStudents([]);
+      setDepartment(null);
       setLoading(false);
       return false;
     }
@@ -47,8 +57,12 @@ function StudentPortal() {
     setLoading(true);
     setLoadError("");
     try {
-      const result = await apiRequest("/students");
-      setStudents(result);
+      const [studentResults, departmentDetails] = await Promise.all([
+        apiRequest("/students"),
+        apiRequest("/api/department/me"),
+      ]);
+      setStudents(studentResults);
+      setDepartment(departmentDetails);
       return true;
     } catch (error) {
       setLoadError(error.message);
@@ -62,10 +76,14 @@ function StudentPortal() {
     if (!token || !canManage) return undefined;
     let active = true;
 
-    apiRequest("/students")
-      .then((result) => {
+    Promise.all([
+      apiRequest("/students"),
+      apiRequest("/api/department/me"),
+    ])
+      .then(([studentResults, departmentDetails]) => {
         if (active) {
-          setStudents(result);
+          setStudents(studentResults);
+          setDepartment(departmentDetails);
           setLoadError("");
         }
       })
@@ -85,6 +103,7 @@ function StudentPortal() {
     function handleExpiredSession() {
       setToken(null);
       setStudents([]);
+      setDepartment(null);
       setLoading(false);
       setNotice("Your session expired. Please sign in again.");
     }
@@ -96,6 +115,7 @@ function StudentPortal() {
   function handleLogin(accessToken) {
     setAccessToken(accessToken);
     setLoading(hasRole(accessToken, "DEPARTMENT_ADMIN"));
+    setDepartment(null);
     setToken(accessToken);
     setLoadError("");
     setNotice("");
@@ -114,6 +134,7 @@ function StudentPortal() {
     clearAccessToken();
     setToken(null);
     setLoading(false);
+    setDepartment(null);
     setLoadError("");
     setNotice(logoutError
       ? `Signed out here, but the server could not revoke the session: ${logoutError}`
@@ -145,7 +166,7 @@ function StudentPortal() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${token ? "" : " signed-out"}`}>
       <aside className="sidebar">
         <Link to="/" className="brand">
           <span className="brand-mark">S</span>
@@ -188,15 +209,6 @@ function StudentPortal() {
             </NavLink>
           )}
         </nav>
-        <div className="sidebar-bottom">
-          {token ? (
-            <button className="nav-link" onClick={handleLogout}>Sign out</button>
-          ) : (
-            <NavLink to="/login" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>
-              Sign in
-            </NavLink>
-          )}
-        </div>
       </aside>
 
       <main className="main-area">
@@ -205,7 +217,15 @@ function StudentPortal() {
             <span className="eyebrow">STUDENT PORTAL</span>
             <span className="topbar-title">Student Management</span>
           </div>
-          {token && <button className="button button-secondary" onClick={handleLogout}>Sign out</button>}
+          {token && (
+            <div className="topbar-account">
+              <span className="topbar-username">{username}</span>
+              <span className="role-badge">{roleLabel}</span>
+              <button className="button button-secondary" onClick={handleLogout}>
+                Sign out
+              </button>
+            </div>
+          )}
         </header>
         <div className="page-content">
           {notice && <div className="toast" role="status">{notice}</div>}
@@ -222,6 +242,7 @@ function StudentPortal() {
                       <Dashboard
                         role="DEPARTMENT_ADMIN"
                         students={students}
+                        department={department}
                         refreshStudents={refreshStudents}
                         setNotice={setNotice}
                       />,
@@ -238,6 +259,8 @@ function StudentPortal() {
               <StudentManagement
                 students={students}
                 canManage={canManage}
+                departmentId={department?.id}
+                departmentName={department?.name}
                 refreshStudents={refreshStudents}
                 setNotice={setNotice}
               />,
@@ -285,7 +308,10 @@ function StudentPortal() {
                     <h2>Attendance access required</h2>
                     <p>Sign in with a department admin account to manage attendance.</p>
                   </section>
-                : <Attendance />
+                : protectedPage(
+                    <Attendance department={department} />,
+                    "DEPARTMENT_ADMIN"
+                  )
             } />
             <Route path="/login" element={<Login onLogin={handleLogin} />} />
             <Route path="/register" element={<Navigate to="/login" replace />} />
